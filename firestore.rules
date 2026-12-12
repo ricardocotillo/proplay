@@ -372,9 +372,12 @@ service cloud.firestore {
       }
 
       // A validator (group owner/admin/superUser) flipping a valid ticket to
-      // used, and changing nothing else.
+      // used, and changing nothing else. Opens 15 min before the event, no end
+      // (keep in sync with CHECK_IN_LEAD_MS in functions/src/checkInPolicy.ts).
+      // Uses the live session's start, like checkInPlayer, not the ticket snapshot.
       function isValidValidationUpdate(data) {
         return resource.data.status == 'valid'
+          && request.time >= get(/databases/$(database)/documents/liveSessions/$(resource.data.sessionId)).data.eventDate - duration.value(15, 'm')
           && data.status == 'used'
           && data.diff(resource.data).affectedKeys().hasOnly(['status', 'usedAt', 'validatedBy'])
           && data.usedAt is timestamp

@@ -5,6 +5,7 @@ import {
 import {getMessaging} from 'firebase-admin/messaging';
 import {forgiveNoShow} from './attendance';
 import {canManageEvent} from './adminPolicy';
+import {canCheckIn} from './checkInPolicy';
 import {
   applyLateRefund, applyOffer, LateRefundPlan, notifyLateRefund, notifyOffer, planLateRefund,
   planOffer, readLateCancels, readWaitlist,
@@ -259,8 +260,9 @@ export const removePlayer = onCall(async (request) => {
 
 /**
  * Organizer marks a player present (ticket `used`) or absent (back to `valid`)
- * from the roster. Idempotent. Works any time: check-in happens while the
- * event is on. A ticket validated by QR shows as present too.
+ * from the roster. Idempotent. Marking present opens 15 min before the event
+ * (`canCheckIn`) and never closes; undo is free any time. A ticket validated
+ * by QR shows as present too.
  */
 export const checkInPlayer = onCall(async (request) => {
   const uid = callerOf(request);
@@ -274,7 +276,7 @@ export const checkInPlayer = onCall(async (request) => {
   const ticketRef = db.doc(`tickets/${sessionId}_${userId}`);
 
   const out = await db.runTransaction(async (tx) => {
-    const {players} = await loadSession(tx, db, sessionId, uid);
+    const {players, session} = await loadSession(tx, db, sessionId, uid);
     if (!players.some((p) => p?.uid === userId)) {
       throw new HttpsError('failed-precondition', 'Este jugador ya no está en el evento.');
     }
@@ -284,6 +286,11 @@ export const checkInPlayer = onCall(async (request) => {
     }
     const used = ticket.get('status') === 'used';
     if (present && !used) {
+      const startMs = session.eventDate?.toMillis?.();
+      if (typeof startMs !== 'number' || !canCheckIn(startMs, Date.now())) {
+        throw new HttpsError('failed-precondition',
+          'Aún no se puede validar: la asistencia abre 15 min antes del evento.');
+      }
       tx.update(ticketRef, {
         status: 'used', usedAt: FieldValue.serverTimestamp(), validatedBy: uid,
       });

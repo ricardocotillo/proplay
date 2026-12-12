@@ -13,7 +13,7 @@ import 'package:proplay/services/session_service.dart';
 import 'package:proplay/services/ticket_service.dart';
 import 'package:proplay/utils/ticket_url_builder.dart';
 
-TicketModel _ticket() => TicketModel(
+TicketModel _ticket({DateTime? eventDate}) => TicketModel(
   id: 's1_p1',
   sessionId: 's1',
   groupId: 'g1',
@@ -22,8 +22,8 @@ TicketModel _ticket() => TicketModel(
   status: 'valid',
   createdAt: DateTime(2026),
   eventTitle: 'Pichanga',
-  eventDate: DateTime(2030),
-  eventEndDate: DateTime(2030),
+  eventDate: eventDate ?? DateTime(2030),
+  eventEndDate: eventDate ?? DateTime(2030),
   sport: 'fútbol',
   userFirstName: 'Ana',
   userLastName: 'Perez',
@@ -51,6 +51,36 @@ class _Tickets implements TicketService {
     String token, {
     String? ticketId,
   }) async => _ticket();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _ValidatingTickets implements TicketService {
+  final TicketModel ticket;
+  int validated = 0;
+  _ValidatingTickets(this.ticket);
+
+  @override
+  Future<TicketModel?> getTicketByToken(
+    String token, {
+    String? ticketId,
+  }) async => ticket;
+
+  @override
+  Future<void> validateTicket({
+    required String ticketId,
+    required String validatorUid,
+  }) async {
+    validated++;
+    // Stands in for the rules: the server clock decides.
+    if (ticket.eventDate.isAfter(DateTime.now())) {
+      throw FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'permission-denied',
+      );
+    }
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -191,6 +221,39 @@ void main() {
       await bloc.close();
     },
   );
+
+  Future<(ValidateTicketState, _ValidatingTickets)> _confirm(
+    DateTime eventDate,
+  ) async {
+    final tickets = _ValidatingTickets(_ticket(eventDate: eventDate));
+    final bloc = ValidateTicketBloc(
+      ticketService: tickets,
+      groupService: _Groups('owner'),
+      sessionService: _Sessions(null),
+      currentUser: _user(),
+    )..add(const LoadTicketByToken('tok'));
+    await bloc.stream.firstWhere((s) => s is ValidateTicketLoaded);
+    bloc.add(const ConfirmValidateTicket());
+    final state = await bloc.stream.firstWhere(
+      (s) => s is ValidateTicketSuccess || s is ValidateTicketError,
+    );
+    await bloc.close();
+    return (state, tickets);
+  }
+
+  test('confirm validates once the event has started', () async {
+    final (state, tickets) = await _confirm(DateTime(2020));
+    expect(state, isA<ValidateTicketSuccess>());
+    expect(tickets.validated, 1);
+  });
+
+  test('confirm before the window shows the opening time', () async {
+    final (state, tickets) = await _confirm(DateTime(2030));
+    expect(state, isA<ValidateTicketError>());
+    expect((state as ValidateTicketError).message, contains('abre el'));
+    expect(state.ticket, isNotNull);
+    expect(tickets.validated, 1);
+  });
 
   test('the QR url carries the ticket id and the token', () {
     final uri = Uri.parse(TicketUrlBuilder.buildValidationUrl('s1_p1', 'a b'));

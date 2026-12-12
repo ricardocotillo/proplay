@@ -457,7 +457,7 @@ Organizer actions (callables in `functions/src/organizer.ts`, allowed for the gr
 
 - **Cancelar evento** (event menu, `SessionDetailBloc` `CancelEvent` → `cancelEvent`): refunds each current player's latest unrefunded spend in full, deletes all tickets and the event (the mirror trigger drops the public copy), then the screen closes and the group list reloads.
 - **Retirar** a player (`RemoveUserFromSession` → `removePlayer`): frees the seat, deletes the ticket, refunds in full. Refused when the ticket was used.
-- **Presente** (roster check-in): organizers see a "Presente" chip per player and "Asistencia: X/Y presentes" on the event page. `TogglePresence` → `SessionService.checkInPlayer` → callable `checkInPlayer` sets the ticket `used` (present) or back to `valid` (absent); idempotent, allowed any time (not only before the start). A ticket validated by QR shows as present. The roster follows `SessionService.streamPresentUids` (tickets of the event, read as organizer; the query needs the group id for the rules).
+- **Presente** (roster check-in): organizers see a "Presente" chip per player and "Asistencia: X/Y presentes" on the event page. `TogglePresence` → `SessionService.checkInPlayer` → callable `checkInPlayer` sets the ticket `used` (present) or back to `valid` (absent); idempotent. Marking present opens 15 min before the start (`CHECK_IN_LEAD_MS` in `functions/src/checkInPolicy.ts`; before it the callable throws `failed-precondition`) and never closes; undo is allowed any time. A ticket validated by QR shows as present. The roster follows `SessionService.streamPresentUids` (tickets of the event, read as organizer; the query needs the group id for the rules).
 
 Cancel (player):
 
@@ -579,7 +579,7 @@ CreditApprovalScreen (superUser) → CreditApprovalCubit → callable reviewCred
 3. `TicketDetailScreen` shows QR for `TicketUrlBuilder.buildValidationUrl`.
 4. `/validate-ticket?id=&token=` → `ValidateTicketBloc`.
 5. Validator must be the event creator, group owner, group `admin`, or `superUser` (`canManageEvent`). If the role or event lookup fails, the screen says so and asks to retry instead of showing "no permission".
-6. `validateTicket` transaction: `valid` → `used` + `usedAt` + `validatedBy`. The rules allow this for the group owner/admin, the event's creator or a superUser; undoing it is the `checkInPlayer` function.
+6. `validateTicket` transaction: `valid` → `used` + `usedAt` + `validatedBy`. The rules allow this for the group owner/admin, the event's creator or a superUser; only from 15 min before the event start (`request.time >= liveSessions/{sessionId}.eventDate - 15 min`, read from the live session like `checkInPlayer`, not the ticket snapshot; no upper limit; `ValidateTicketScreen` shows a `CheckInHint` banner before then but keeps the button, the server decides, and a denial shows the opening time; `kCheckInLead` in `lib/utils/check_in_window.dart`, `CHECK_IN_LEAD_MS`, and the rule must match); undoing it is the `checkInPlayer` function, free any time.
 
 ---
 
