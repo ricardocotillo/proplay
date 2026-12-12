@@ -18,8 +18,9 @@ JoinBlock joinBlock({
   DateTime? blockedUntil,
 }) {
   if (!eventDate.isAfter(now)) return JoinBlock.past;
-  if (blockedUntil != null && blockedUntil.isAfter(now))
+  if (blockedUntil != null && blockedUntil.isAfter(now)) {
     return JoinBlock.blocked;
+  }
   // Same rule as the join transaction: no seats (0) means full.
   if (playerCount >= maxPlayers) return JoinBlock.full;
   if (balance != null && balance < cost) return JoinBlock.credits;

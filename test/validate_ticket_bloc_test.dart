@@ -222,7 +222,7 @@ void main() {
     },
   );
 
-  Future<(ValidateTicketState, _ValidatingTickets)> _confirm(
+  Future<(ValidateTicketState, _ValidatingTickets)> confirm(
     DateTime eventDate,
   ) async {
     final tickets = _ValidatingTickets(_ticket(eventDate: eventDate));
@@ -242,13 +242,13 @@ void main() {
   }
 
   test('confirm validates once the event has started', () async {
-    final (state, tickets) = await _confirm(DateTime(2020));
+    final (state, tickets) = await confirm(DateTime(2020));
     expect(state, isA<ValidateTicketSuccess>());
     expect(tickets.validated, 1);
   });
 
   test('confirm before the window shows the opening time', () async {
-    final (state, tickets) = await _confirm(DateTime(2030));
+    final (state, tickets) = await confirm(DateTime(2030));
     expect(state, isA<ValidateTicketError>());
     expect((state as ValidateTicketError).message, contains('abre el'));
     expect(state.ticket, isNotNull);

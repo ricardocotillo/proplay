@@ -6,9 +6,8 @@ import 'package:proplay/bloc/credit/credit_state.dart';
 class CreditBloc extends Bloc<CreditEvent, CreditState> {
   final CreditHistoryService _creditHistoryService;
 
-  CreditBloc({required CreditHistoryService creditHistoryService})
-    : _creditHistoryService = creditHistoryService,
-      super(CreditInitial()) {
+  CreditBloc({required this._creditHistoryService})
+    : super(CreditInitial()) {
     on<CreditYapePurchaseRequested>(_onCreditYapePurchaseRequested);
   }
 

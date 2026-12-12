@@ -13,11 +13,9 @@ class CreateSessionBloc extends Bloc<CreateSessionEvent, CreateSessionState> {
   final StorageService _storageService;
 
   CreateSessionBloc({
-    required SessionService sessionService,
-    required StorageService storageService,
-  }) : _sessionService = sessionService,
-       _storageService = storageService,
-       super(CreateSessionInitial()) {
+    required this._sessionService,
+    required this._storageService,
+  }) : super(CreateSessionInitial()) {
     on<CreateSessionTemplate>(_onCreateSessionTemplate);
   }
 

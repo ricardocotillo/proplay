@@ -146,8 +146,9 @@ class _PushSwitch extends StatelessWidget {
             ScaffoldMessenger.of(context)
                 .showSnackBar(SnackBar(content: Text(s.message!))),
         builder: (context, s) {
-          if (s.status == PushStatus.unsupported)
+          if (s.status == PushStatus.unsupported) {
             return const SizedBox.shrink();
+          }
           return SwitchListTile(
             secondary: const Icon(Icons.notifications_outlined),
             title: const Text('Avisos en el navegador'),

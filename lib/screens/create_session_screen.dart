@@ -113,11 +113,12 @@ class _CreateSessionContentState extends State<_CreateSessionContent> {
 
   Future<void> _loadGroup() async {
     try {
+      final uid = context.currentUser?.uid ?? '';
       final groupService = GroupService(userService: UserService());
       final group = await groupService.getGroup(widget.groupId);
       final role = await groupService.getMemberRole(
         widget.groupId,
-        context.currentUser?.uid ?? '',
+        uid,
       );
       if (mounted) {
         setState(() {
