@@ -15,7 +15,7 @@ await env.withSecurityRulesDisabled(async (ctx) => {
   const d = ctx.firestore();
   await setDoc(doc(d, 'groups/g1'), {name: 'G'});
   await setDoc(doc(d, 'groups/g1/members/owner1'), {role: 'owner'});
-  await setDoc(doc(d, 'liveSessions/s1'), {groupId: 'g1', isPrivate: false, costPerPlayer: 10, players: [{uid: 'alice', firstName: 'Ana'}]});
+  await setDoc(doc(d, 'liveSessions/s1'), {groupId: 'g1', isPrivate: false, eventDate: Timestamp.fromMillis(Date.now() - 3600e3), costPerPlayer: 10, players: [{uid: 'alice', firstName: 'Ana'}]});
   await setDoc(doc(d, 'liveSessions/priv'), {groupId: 'g1', isPrivate: true, costPerPlayer: 10});
   await setDoc(doc(d, 'publicEvents/s1'), {title: 'Pichanga', playerCount: 1});
   await setDoc(doc(d, 'liveSessions/legacy'), {groupId: 'g1', costPerPlayer: 10, playerCount: 0});
@@ -86,6 +86,23 @@ await t('holder cannot delete own ticket (function does it)', () => assertFails(
 // --- validation ---
 await seedTicket('s1_v1', ticket('v1'));
 await t('group owner validates: valid -> used', () => assertSucceeds(updateDoc(doc(owner, 'tickets/s1_v1'), {status: 'used', usedAt: ts(), validatedBy: 'owner1'})));
+const inMs = (ms) => Timestamp.fromMillis(Date.now() + ms);
+const seedSession = (id, eventDate) => env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'liveSessions/' + id), {groupId: 'g1', isPrivate: false, eventDate, costPerPlayer: 10, players: []}));
+const validate = (id) => updateDoc(doc(owner, 'tickets/' + id), {status: 'used', usedAt: ts(), validatedBy: 'owner1'});
+await seedSession('sfar', inMs(2 * 3600e3));
+await seedSession('snear', inMs(10 * 60e3));
+await seedSession('spast', inMs(-5 * 3600e3));
+await seedTicket('sfar_v1', ticket('v1', {sessionId: 'sfar'}));
+await t('validation before start-15m denied', () => assertFails(validate('sfar_v1')));
+await seedTicket('snear_v1', ticket('v1', {sessionId: 'snear'}));
+await t('validation inside the 15 min window allowed', () => assertSucceeds(validate('snear_v1')));
+await seedTicket('spast_v1', ticket('v1', {sessionId: 'spast'}));
+await t('validation long after the start allowed', () => assertSucceeds(validate('spast_v1')));
+// The live session decides, not the ticket snapshot (stale after a reschedule).
+await seedTicket('sfar_v2', ticket('v2', {sessionId: 'sfar', eventDate: inMs(-3600e3)}));
+await t('stale past snapshot, live session far: denied', () => assertFails(validate('sfar_v2')));
+await seedTicket('spast_v2', ticket('v2', {sessionId: 'spast', eventDate: inMs(5 * 3600e3)}));
+await t('stale future snapshot, live session past: allowed', () => assertSucceeds(validate('spast_v2')));
 await seedTicket('s1_v2', ticket('v2'));
 await t('random user cannot validate a ticket', () => assertFails(updateDoc(doc(bob, 'tickets/s1_v2'), {status: 'used', usedAt: ts(), validatedBy: 'bob'})));
 await t('owner cannot set status cancelled', () => assertFails(updateDoc(doc(owner, 'tickets/s1_v2'), {status: 'cancelled'})));
@@ -317,7 +334,7 @@ await env.withSecurityRulesDisabled(async (c) => {
   await setDoc(doc(d, 'groups/gt1/members/gowner'), {role: 'owner'});
   await setDoc(doc(d, 'groups/gt1/members/creator'), {role: 'member'});
   await setDoc(doc(d, 'groups/gt1/members/plainm'), {role: 'member'});
-  await setDoc(doc(d, 'liveSessions/gt_s'), {groupId: 'gt1', isPrivate: false, costPerPlayer: 5, creatorId: 'creator', players: [], playerCount: 0});
+  await setDoc(doc(d, 'liveSessions/gt_s'), {groupId: 'gt1', isPrivate: false, eventDate: Timestamp.fromMillis(Date.now() - 3600e3), costPerPlayer: 5, creatorId: 'creator', players: [], playerCount: 0});
   await setDoc(doc(d, 'tickets/gt_s_p1'), {...ticket('p1'), sessionId: 'gt_s', groupId: 'gt1'});
   await setDoc(doc(d, 'tickets/gt_s_p2'), {...ticket('p2'), sessionId: 'gt_s', groupId: 'gt1'});
 });

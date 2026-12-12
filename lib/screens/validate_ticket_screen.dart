@@ -11,6 +11,7 @@ import 'package:proplay/services/session_service.dart';
 import 'package:proplay/services/ticket_service.dart';
 import 'package:proplay/services/user_service.dart';
 import 'package:proplay/utils/auth_helper.dart';
+import 'package:proplay/widgets/check_in_hint.dart';
 
 class ValidateTicketScreen extends StatelessWidget {
   final String? ticketId;
@@ -220,7 +221,8 @@ class ValidateTicketScreen extends StatelessWidget {
                 ],
               ),
             )
-          else if (isOwnerOrAdmin)
+          else if (isOwnerOrAdmin) ...[
+            CheckInHint(eventDate: ticket.eventDate),
             ElevatedButton.icon(
               onPressed: isProcessing
                   ? null
@@ -242,8 +244,8 @@ class ValidateTicketScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 minimumSize: const Size(double.infinity, 48),
               ),
-            )
-          else
+            ),
+          ] else
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(16),

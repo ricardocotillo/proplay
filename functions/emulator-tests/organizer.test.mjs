@@ -266,7 +266,7 @@ await t('a future-dated forged spend is ignored, refund is the real price', asyn
 const ticketOf = async (id, uid) => (await db.doc(`tickets/${id}_${uid}`).get()).data();
 
 await t('check in marks the ticket used, check out restores it, both idempotent', async () => {
-  const {id, owner, a} = await seedEvent();
+  const {id, owner, a} = await seedEvent({hoursAhead: 0.1});
   assert.deepEqual(await run(checkInPlayer, owner, {sessionId: id, userId: a, present: true}), {present: true});
   let tk = await ticketOf(id, a);
   assert.equal(tk.status, 'used');
@@ -289,8 +289,21 @@ await t('check in works after the event started', async () => {
   assert.equal((await ticketOf(id, a)).status, 'used');
 });
 
+await t('check in before the window is refused; already-used is a no-op; undo is free', async () => {
+  const {id, owner, a, b} = await seedEvent({hoursAhead: 2});
+  await rejects(run(checkInPlayer, owner, {sessionId: id, userId: a, present: true}),
+    'failed-precondition', /Aún no se puede validar/);
+  assert.equal((await ticketOf(id, a)).status, 'valid');
+  await run(checkInPlayer, owner, {sessionId: id, userId: a, present: false});
+  await db.doc(`tickets/${id}_${b}`).update({status: 'used', validatedBy: 'x'});
+  await run(checkInPlayer, owner, {sessionId: id, userId: b, present: true});
+  assert.equal((await ticketOf(id, b)).validatedBy, 'x');
+  await run(checkInPlayer, owner, {sessionId: id, userId: b, present: false});
+  assert.equal((await ticketOf(id, b)).status, 'valid');
+});
+
 await t('check in is for organizers only and validates input', async () => {
-  const {id, owner, a, b, member} = await seedEvent();
+  const {id, owner, a, b, member} = await seedEvent({hoursAhead: 0.1});
   await rejects(run(checkInPlayer, member, {sessionId: id, userId: a, present: true}), 'permission-denied');
   await rejects(run(checkInPlayer, a, {sessionId: id, userId: a, present: true}), 'permission-denied');
   await rejects(run(checkInPlayer, null, {sessionId: id, userId: a, present: true}), 'unauthenticated');
