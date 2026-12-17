@@ -103,3 +103,15 @@ test('injectMeta banner drops image size tags', () => {
   assert.ok(!out.includes('og:image:width') && !out.includes('og:image:height'));
   assert.ok(out.includes('content="https://x/y.jpg?a=1&amp;b=2"'));
 });
+
+test('stableHash matches Dart on overflow', () => {
+  assert.equal(stableHash('abcdefghij'), 1513165989);
+  assert.match(sportOgImage('fútbol', 'abcdefghij').url, /futbol-1\.jpg$/);
+});
+
+test('non-numeric or invalid cost omits the price', () => {
+  for (const c of [null, '15', NaN, -3]) {
+    const m = buildEventMeta('e', {...ev, costPerPlayer: c as unknown as number}, NOW)!;
+    assert.equal(m.description, 'Sáb 19 dic · 7:00 pm · Miraflores');
+  }
+});

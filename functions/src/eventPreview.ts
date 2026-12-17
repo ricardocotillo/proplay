@@ -23,7 +23,7 @@ export function escapeHtml(s: string): string {
 
 export function stableHash(s: string): number {
   let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) & 0x7fffffff;
   return h;
 }
 
@@ -52,8 +52,8 @@ export function buildEventMeta(id: string, e: PublicEventDoc, now: Date) {
   if (ref && ref.getTime() + PAST_GRACE_MS < now.getTime()) return null;
 
   const c = e.costPerPlayer;
-  const price = c === undefined ? '' : c === 0 ? 'Gratis' :
-    `S/ ${Number.isInteger(c) ? c : c.toFixed(2)}`;
+  const price = !(typeof c === 'number' && Number.isFinite(c) && c >= 0) ? '' :
+    c === 0 ? 'Gratis' : `S/ ${Number.isInteger(c) ? c : c.toFixed(2)}`;
   const description = [start ? dateLine(start) : '', e.district || e.locationAddress || '', price]
     .filter(Boolean).join(' · ');
 
