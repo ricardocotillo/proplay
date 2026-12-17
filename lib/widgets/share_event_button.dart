@@ -32,10 +32,15 @@ class ShareEventButton extends StatelessWidget {
                 leading: const Icon(Icons.chat_outlined),
                 title: const Text('Compartir por WhatsApp'),
                 onTap: () {
+                  final messenger = ScaffoldMessenger.of(context);
                   Navigator.pop(sheetContext);
-                  launchUrl(
-                    whatsappShareUri(title, eventId),
-                    mode: LaunchMode.externalApplication,
+                  _attempt(
+                    messenger,
+                    'No se pudo abrir WhatsApp',
+                    () => launchUrl(
+                      whatsappShareUri(title, eventId),
+                      mode: LaunchMode.externalApplication,
+                    ),
                   );
                 },
               ),
