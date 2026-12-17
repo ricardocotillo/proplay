@@ -13,10 +13,9 @@ class GroupEditBloc extends bloc.Bloc<GroupEditEvent, GroupEditState> {
   final StorageService _storageService;
 
   GroupEditBloc({
-    required GroupService groupService,
+    required this._groupService,
     StorageService? storageService,
-  }) : _groupService = groupService,
-       _storageService = storageService ?? StorageService(),
+  }) : _storageService = storageService ?? StorageService(),
        super(GroupEditInitial()) {
     on<GroupEditSubmitted>(_onGroupEditSubmitted);
     on<GroupDeleted>(_onGroupDeleted);

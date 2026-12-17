@@ -80,8 +80,8 @@ class CreditHistoryService {
         .map(
           (snapshot) => snapshot.docs.fold<double>(
             0,
-            (sum, doc) =>
-                sum + ((doc.data()['creditAmount'] as num?)?.toDouble() ?? 0),
+            (total, doc) =>
+                total + ((doc.data()['creditAmount'] as num?)?.toDouble() ?? 0),
           ),
         );
   }

@@ -21,14 +21,11 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   StreamSubscription<User?>? _authSubscription;
 
   AuthBloc({
-    required AuthService authService,
-    required UserService userService,
-    required GroupService groupService,
+    required this._authService,
+    required this._userService,
+    required this._groupService,
     NotificationService? notificationService,
-  }) : _authService = authService,
-       _userService = userService,
-       _groupService = groupService,
-       _push = notificationService,
+  }) : _push = notificationService,
        super(AuthInitial()) {
     on<AuthCheckRequested>(_onAuthCheckRequested);
     on<AuthLoginRequested>(_onAuthLoginRequested);
