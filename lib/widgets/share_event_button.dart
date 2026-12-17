@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:proplay/utils/ticket_url_builder.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// App bar action: share a public event by WhatsApp or copy its link.
+/// App bar action: share a public event by WhatsApp, Facebook, the system sheet or a copied link.
 class ShareEventButton extends StatelessWidget {
   final String eventId;
   final String title;
@@ -36,6 +38,38 @@ class ShareEventButton extends StatelessWidget {
                   );
                 },
               ),
+              ListTile(
+                leading: const Icon(Icons.facebook),
+                title: const Text('Compartir en Facebook'),
+                onTap: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  Navigator.pop(sheetContext);
+                  try {
+                    await launchUrl(
+                      facebookShareUri(eventId),
+                      mode: LaunchMode.externalApplication,
+                    );
+                  } catch (_) {
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text('No se pudo abrir Facebook'),
+                      ),
+                    );
+                  }
+                },
+              ),
+              if (defaultTargetPlatform == TargetPlatform.android ||
+                  defaultTargetPlatform == TargetPlatform.iOS)
+                ListTile(
+                  leading: const Icon(Icons.ios_share),
+                  title: const Text('Más opciones…'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    SharePlus.instance.share(
+                      ShareParams(text: '$title\n${eventShareUrl(eventId)}'),
+                    );
+                  },
+                ),
               ListTile(
                 leading: const Icon(Icons.link),
                 title: const Text('Copiar enlace'),
