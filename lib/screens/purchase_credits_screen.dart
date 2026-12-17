@@ -561,15 +561,15 @@ class _PackageCard extends StatelessWidget {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Pagas S/ ${package.price.toStringAsFixed(2)} (incluye comisión)',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: Theme.of(context).colorScheme.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    // const SizedBox(height: 4),
+                    // Text(
+                    //   'Pagas S/ ${package.price.toStringAsFixed(2)} (incluye comisión)',
+                    //   style: TextStyle(
+                    //     fontSize: 16,
+                    //     color: Theme.of(context).colorScheme.primary,
+                    //     fontWeight: FontWeight.w600,
+                    //   ),
+                    // ),
                   ],
                 ),
               ),

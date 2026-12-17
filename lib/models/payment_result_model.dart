@@ -15,9 +15,9 @@ class CreditPackage extends Equatable {
   List<Object?> get props => [credits, price, currency];
 
   static const List<CreditPackage> packages = [
-    CreditPackage(credits: 15, price: 17),
-    CreditPackage(credits: 28, price: 32),
-    CreditPackage(credits: 50, price: 57),
+    CreditPackage(credits: 15, price: 15),
+    CreditPackage(credits: 20, price: 20),
+    CreditPackage(credits: 50, price: 50),
   ];
 }
 
