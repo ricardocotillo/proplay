@@ -123,6 +123,7 @@ dart run flutter_launcher_icons
 - `joinSession` — callable; joins the caller (balance, seats, ledger, ticket in one transaction).
 - `cancelParticipation` — callable; cancels the caller's spot and refunds in full when the event is 24 h or more away.
 - `mirrorPublicEvent` — Firestore trigger; keeps `publicEvents/{id}` (public, no `players`) in sync with public `liveSessions`.
+- `eventPage` — HTTP; behind the Hosting rewrite `/events/*`, serves `index.html` with per-event Open Graph tags (link previews). Deploy functions before hosting.
 
 ```bash
 cd functions
