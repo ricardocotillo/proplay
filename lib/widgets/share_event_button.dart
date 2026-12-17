@@ -5,7 +5,8 @@ import 'package:proplay/utils/ticket_url_builder.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// App bar action: share a public event by WhatsApp, Facebook, the system sheet or a copied link.
+/// App bar action: share a public event by WhatsApp, Facebook, the system
+/// sheet or a copied link.
 class ShareEventButton extends StatelessWidget {
   final String eventId;
   final String title;
@@ -41,21 +42,17 @@ class ShareEventButton extends StatelessWidget {
               ListTile(
                 leading: const Icon(Icons.facebook),
                 title: const Text('Compartir en Facebook'),
-                onTap: () async {
+                onTap: () {
                   final messenger = ScaffoldMessenger.of(context);
                   Navigator.pop(sheetContext);
-                  try {
-                    await launchUrl(
+                  _attempt(
+                    messenger,
+                    'No se pudo abrir Facebook',
+                    () => launchUrl(
                       facebookShareUri(eventId),
                       mode: LaunchMode.externalApplication,
-                    );
-                  } catch (_) {
-                    messenger.showSnackBar(
-                      const SnackBar(
-                        content: Text('No se pudo abrir Facebook'),
-                      ),
-                    );
-                  }
+                    ),
+                  );
                 },
               ),
               if (defaultTargetPlatform == TargetPlatform.android ||
@@ -64,10 +61,16 @@ class ShareEventButton extends StatelessWidget {
                   leading: const Icon(Icons.ios_share),
                   title: const Text('Más opciones…'),
                   onTap: () {
+                    final messenger = ScaffoldMessenger.of(context);
                     Navigator.pop(sheetContext);
-                    SharePlus.instance.share(
-                      ShareParams(text: '$title\n${eventShareUrl(eventId)}'),
-                    );
+                    _attempt(messenger, 'No se pudo compartir', () async {
+                      // Web reports `unavailable` even when it worked, so only
+                      // a throw counts as failure.
+                      await SharePlus.instance.share(
+                        ShareParams(text: '$title\n${eventShareUrl(eventId)}'),
+                      );
+                      return true;
+                    });
                   },
                 ),
               ListTile(
@@ -88,5 +91,18 @@ class ShareEventButton extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Runs [action]; a `false` result or a throw shows [failure] in a snackbar.
+  Future<void> _attempt(
+    ScaffoldMessengerState messenger,
+    String failure,
+    Future<bool> Function() action,
+  ) async {
+    var ok = false;
+    try {
+      ok = await action();
+    } catch (_) {}
+    if (!ok) messenger.showSnackBar(SnackBar(content: Text(failure)));
   }
 }

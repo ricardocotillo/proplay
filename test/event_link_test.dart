@@ -29,7 +29,10 @@ void main() {
 
   test('facebook link encodes the url once', () {
     final s = facebookShareUri('a b').toString();
-    expect(s, contains('u=https%3A%2F%2Fproplayapp.com%2Fevents%2Fa+b'));
     expect(s, isNot(contains('%2520')));
+    expect(
+      Uri.parse(s).queryParameters['u'],
+      'https://proplayapp.com/events/a b',
+    );
   });
 }

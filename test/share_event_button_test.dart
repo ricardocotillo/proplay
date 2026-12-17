@@ -38,4 +38,17 @@ void main() {
     await _openSheet(tester, TargetPlatform.linux);
     expect(find.text('Más opciones…'), findsNothing);
   });
+
+  testWidgets('tiles are ordered whatsapp, facebook, más opciones, copiar', (
+    tester,
+  ) async {
+    await _openSheet(tester, TargetPlatform.android);
+    final ys = [
+      'Compartir por WhatsApp',
+      'Compartir en Facebook',
+      'Más opciones…',
+      'Copiar enlace',
+    ].map((t) => tester.getTopLeft(find.text(t)).dy).toList();
+    expect(ys, [...ys]..sort());
+  });
 }
