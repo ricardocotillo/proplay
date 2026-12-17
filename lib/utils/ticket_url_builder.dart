@@ -23,3 +23,7 @@ Uri supportWhatsAppUri(String message) =>
 /// WhatsApp share link with the event title and URL as the message.
 Uri whatsappShareUri(String title, String eventId) =>
     Uri.https('wa.me', '/', {'text': '$title\n${eventShareUrl(eventId)}'});
+
+/// Facebook share dialog link for the event URL (Facebook reads the preview from the page).
+Uri facebookShareUri(String eventId) => Uri.https('www.facebook.com',
+    '/sharer/sharer.php', {'u': eventShareUrl(eventId)});

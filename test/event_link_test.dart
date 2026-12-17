@@ -19,4 +19,17 @@ void main() {
     final uri = supportWhatsAppUri('Hola');
     expect(uri.toString(), 'https://wa.me/51960326190?text=Hola');
   });
+
+  test('facebook link carries only the event url', () {
+    final uri = facebookShareUri('abc');
+    expect(uri.host, 'www.facebook.com');
+    expect(uri.path, '/sharer/sharer.php');
+    expect(uri.queryParameters['u'], 'https://proplayapp.com/events/abc');
+  });
+
+  test('facebook link encodes the url once', () {
+    final s = facebookShareUri('a b').toString();
+    expect(s, contains('u=https%3A%2F%2Fproplayapp.com%2Fevents%2Fa+b'));
+    expect(s, isNot(contains('%2520')));
+  });
 }
