@@ -156,7 +156,7 @@ Only `SessionMapScreen` (a one-off map view). Event, ticket and create-event pag
 
 When you add a new primary destination, register it in `GoRouter` and navigate with `context.go` / `context.push`. Keep `Navigator.push` only for true one-off sheets if you must.
 
-Ticket validation URL builder: `lib/utils/ticket_url_builder.dart` → `https://proplayapp.com/validate-ticket?id=<ticketId>&token=<uuid>`. The scanner reads the ticket by id (the rules let organizers `get` it) and checks the token; a token-only query is allowed only for a superUser (rules are not filters), so old token-only QRs work only for a superUser. Same file: `eventShareUrl` / `whatsappShareUri` for `ShareEventButton` (public events only; private ones have no guest page).
+Ticket validation URL builder: `lib/utils/ticket_url_builder.dart` → `https://proplayapp.com/validate-ticket?id=<ticketId>&token=<uuid>`. The scanner reads the ticket by id (the rules let organizers `get` it) and checks the token; a token-only query is allowed only for a superUser (rules are not filters), so old token-only QRs work only for a superUser. Same file: `eventShareUrl` / `whatsappShareUri` / `facebookShareUri` for `ShareEventButton` (public events only; private ones have no guest page): WhatsApp, Facebook, copy link and, on Android/iOS only, the system share sheet via `share_plus`.
 
 ---
 
@@ -626,7 +626,7 @@ Join runs in the `joinSession` callable (one server transaction: seat + debit + 
 | `CreditHistoryScreen` | User ledger (direct Firestore) |
 | `CreditApprovalScreen` | Super-user queue of pending Yape top-ups: approve / reject (`CreditApprovalCubit`) |
 
-Shared widgets: `AppShell`, `AppTopBar`, `AppBottomNav`, `GroupEventsRow` ("De tus grupos" on Home), `Brand`, `WalletIndicator` (balance in S/, plus Yape top-ups awaiting approval via `PendingCreditsCubit`), `ShareEventButton`, `UpcomingEvents`, `CachedImage` (`PlatformCachedImage`), `LocationPicker`, `StepIndicator`.
+Shared widgets: `AppShell`, `AppTopBar`, `AppBottomNav`, `GroupEventsRow` ("De tus grupos" on Home), `Brand`, `WalletIndicator` (balance in S/, plus Yape top-ups awaiting approval via `PendingCreditsCubit`), `ShareEventButton` (WhatsApp, Facebook, copy link; system share sheet via `share_plus` on Android/iOS only), `UpcomingEvents`, `CachedImage` (`PlatformCachedImage`), `LocationPicker`, `StepIndicator`.
 
 ---
 
