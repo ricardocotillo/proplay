@@ -16,3 +16,8 @@ bool canManageEvent({
 /// admin of the group. Rules and functions stay the real guard.
 bool canCreateEvent({required bool superUser, required String? groupRole}) =>
     superUser && (groupRole == 'owner' || groupRole == 'admin');
+
+/// Open events (no group, always public): a verified organizer for now.
+/// Mirrors `canCreateOpenEvent` in firestore.rules; to open creation to every
+/// user, change both.
+bool canCreateOpenEvent({required bool superUser}) => superUser;

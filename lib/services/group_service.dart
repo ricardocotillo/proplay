@@ -246,6 +246,7 @@ class GroupService {
 
   // Get member role
   Future<String?> getMemberRole(String groupId, String userId) async {
+    if (groupId.isEmpty) return null; // open event: no group
     try {
       final doc = await _firestore
           .collection(groupsCollection)

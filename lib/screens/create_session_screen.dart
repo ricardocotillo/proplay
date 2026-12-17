@@ -17,6 +17,7 @@ import 'package:proplay/services/user_service.dart';
 import 'package:proplay/utils/app_paths.dart';
 import 'package:proplay/utils/min_players.dart';
 import 'package:proplay/utils/recurrence.dart';
+import 'package:proplay/utils/sports.dart';
 import 'package:proplay/utils/manage_event.dart';
 import 'package:proplay/utils/auth_helper.dart';
 import 'package:proplay/widgets/location_picker.dart';
@@ -73,6 +74,7 @@ class _CreateSessionContentState extends State<_CreateSessionContent> {
   String? _desiredGender;
   RangeValues _ageRange = const RangeValues(18, 80);
   bool _isPrivate = false;
+  String? _sport; // open events only: there is no group to take it from
   XFile? _banner;
   Uint8List? _bannerBytes;
 
@@ -86,8 +88,21 @@ class _CreateSessionContentState extends State<_CreateSessionContent> {
   @override
   void initState() {
     super.initState();
-    _loadGroup();
+    if (_isOpen) {
+      _allowed = canCreateOpenEvent(
+        superUser: context.currentUser?.superUser == true,
+      );
+      _isLoadingGroup = false;
+    } else {
+      _loadGroup();
+    }
   }
+
+  /// No group: an open event (always public).
+  bool get _isOpen => widget.groupId.isEmpty;
+
+  /// Where to land when there is nothing to pop.
+  String get _fallbackPath => _isOpen ? '/' : groupPath(widget.groupId);
 
   Future<void> _pickBanner() async {
     try {
@@ -116,10 +131,7 @@ class _CreateSessionContentState extends State<_CreateSessionContent> {
       final uid = context.currentUser?.uid ?? '';
       final groupService = GroupService(userService: UserService());
       final group = await groupService.getGroup(widget.groupId);
-      final role = await groupService.getMemberRole(
-        widget.groupId,
-        uid,
-      );
+      final role = await groupService.getMemberRole(widget.groupId, uid);
       if (mounted) {
         setState(() {
           _group = group;
@@ -230,10 +242,15 @@ class _CreateSessionContentState extends State<_CreateSessionContent> {
       return;
     }
 
-    if (_group == null || _group!.sport.isEmpty) {
+    final sport = _isOpen ? _sport : _group?.sport;
+    if (sport == null || sport.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Error: El grupo no tiene deporte asignado.'),
+        SnackBar(
+          content: Text(
+            _isOpen
+                ? 'Selecciona un deporte.'
+                : 'Error: El grupo no tiene deporte asignado.',
+          ),
         ),
       );
       return;
@@ -277,8 +294,8 @@ class _CreateSessionContentState extends State<_CreateSessionContent> {
       minPlayers: int.tryParse(_minPlayersController.text.trim()),
       totalCost: totalCost,
       costPerPlayer: costPerPlayer,
-      isPrivate: _isPrivate,
-      sport: _group!.sport,
+      isPrivate: _isOpen ? false : _isPrivate,
+      sport: sport,
       minAge: _ageRange.start.round(),
       maxAge: _ageRange.end.round(),
       desiredGender: _desiredGender!,
@@ -307,9 +324,8 @@ class _CreateSessionContentState extends State<_CreateSessionContent> {
         title: const Text('Crear evento'),
         leading: IconButton(
           icon: const Icon(Icons.close),
-          onPressed: () => context.canPop()
-              ? context.pop()
-              : context.go(groupPath(widget.groupId)),
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go(_fallbackPath),
         ),
       ),
       body: _isLoadingGroup
@@ -324,15 +340,20 @@ class _CreateSessionContentState extends State<_CreateSessionContent> {
                     const Icon(Icons.lock_outline, size: 48),
                     const SizedBox(height: 16),
                     Text(
-                      'Publicar eventos está disponible para organizadores '
-                      'verificados de este grupo.',
+                      _isOpen
+                          ? 'Publicar eventos está disponible para '
+                                'organizadores verificados.'
+                          : 'Publicar eventos está disponible para '
+                                'organizadores verificados de este grupo.',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyLarge,
                     ),
                     const SizedBox(height: 16),
                     OutlinedButton(
-                      onPressed: () => context.go(groupPath(widget.groupId)),
-                      child: const Text('Volver al grupo'),
+                      onPressed: () => context.go(_fallbackPath),
+                      child: Text(
+                        _isOpen ? 'Volver al inicio' : 'Volver al grupo',
+                      ),
                     ),
                   ],
                 ),
@@ -352,7 +373,7 @@ class _CreateSessionContentState extends State<_CreateSessionContent> {
                   );
                   context.canPop()
                       ? context.pop(true)
-                      : context.go(groupPath(widget.groupId));
+                      : context.go(_fallbackPath);
                 }
                 if (state is SessionCreationFailure) {
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -565,6 +586,26 @@ class _CreateSessionContentState extends State<_CreateSessionContent> {
             ),
             const SizedBox(height: 16),
 
+            // Sport: an open event has no group to take it from
+            if (_isOpen) ...[
+              DropdownButtonFormField<String>(
+                initialValue: _sport,
+                decoration: const InputDecoration(
+                  labelText: 'Deporte',
+                  border: OutlineInputBorder(),
+                ),
+                items: [
+                  for (final s in kSports)
+                    DropdownMenuItem(value: s.value, child: Text(s.display)),
+                ],
+                onChanged: (value) => setState(() => _sport = value),
+                validator: (value) => (value == null || value.isEmpty)
+                    ? 'Selecciona un deporte'
+                    : null,
+              ),
+              const SizedBox(height: 16),
+            ],
+
             // Max players
             TextFormField(
               controller: _maxPlayersController,
@@ -705,17 +746,19 @@ class _CreateSessionContentState extends State<_CreateSessionContent> {
             ),
             const SizedBox(height: 16),
 
-            // Private checkbox
-            CheckboxListTile(
-              title: const Text('Evento privado'),
-              subtitle: const Text(
-                'Solo los miembros del grupo podrán ver este evento',
+            // Private checkbox (an open event is always public)
+            if (!_isOpen)
+              CheckboxListTile(
+                title: const Text('Evento privado'),
+                subtitle: const Text(
+                  'Solo los miembros del grupo podrán ver este evento',
+                ),
+                value: _isPrivate,
+                onChanged: (value) =>
+                    setState(() => _isPrivate = value ?? false),
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
               ),
-              value: _isPrivate,
-              onChanged: (value) => setState(() => _isPrivate = value ?? false),
-              controlAffinity: ListTileControlAffinity.leading,
-              contentPadding: EdgeInsets.zero,
-            ),
             const SizedBox(height: 24),
 
             // Navigation buttons

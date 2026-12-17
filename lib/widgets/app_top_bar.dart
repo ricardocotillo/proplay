@@ -7,6 +7,7 @@ import 'package:proplay/utils/auth_redirect.dart';
 import 'package:proplay/utils/shell_nav.dart';
 import 'package:proplay/widgets/brand.dart';
 import 'package:proplay/widgets/cached_image.dart';
+import 'package:proplay/widgets/create_event_button.dart';
 import 'package:proplay/widgets/logout_dialog.dart';
 import 'package:proplay/widgets/wallet_indicator.dart';
 
@@ -58,6 +59,8 @@ class AppTopBar extends StatelessWidget {
                     child: const Text('Crear cuenta'),
                   ),
                 ] else ...[
+                  const CreateEventButton(),
+                  const SizedBox(width: 8),
                   WalletIndicator(
                     onTap: () => context.push('/purchase-credits'),
                   ),

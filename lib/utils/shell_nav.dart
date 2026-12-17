@@ -59,6 +59,7 @@ bool _inSection(String location, String root) =>
 String? activeSection(String rawLocation) {
   final location = _norm(rawLocation);
   if (location == '/' ||
+      location == '/create-event' ||
       _inSection(location, '/events') ||
       _inSection(location, '/sessions')) {
     return 'explore';

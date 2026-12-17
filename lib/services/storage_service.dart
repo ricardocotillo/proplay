@@ -54,10 +54,10 @@ class StorageService {
 
   /// Upload an event banner. Uses bytes (not dart:io File) so it works on web.
   /// Returns the download URL of the uploaded image.
-  Future<String> uploadEventBanner(String groupId, XFile file) async {
+  Future<String> uploadEventBanner(String ownerKey, XFile file) async {
     try {
       final ts = DateTime.now().millisecondsSinceEpoch;
-      final ref = _storage.ref().child('event_banners/$groupId/$ts.jpg');
+      final ref = _storage.ref().child('event_banners/$ownerKey/$ts.jpg');
       final bytes = await file.readAsBytes();
       final snapshot = await ref.putData(
         bytes,

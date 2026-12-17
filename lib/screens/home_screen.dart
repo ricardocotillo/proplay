@@ -9,6 +9,8 @@ import 'package:proplay/theme/app_colors.dart';
 import 'package:proplay/utils/auth_helper.dart';
 import 'package:proplay/utils/sports.dart';
 import 'package:proplay/widgets/group_events_row.dart';
+import 'package:proplay/widgets/create_event_button.dart';
+import 'package:proplay/widgets/organizer_cta_card.dart';
 import 'package:proplay/widgets/wallet_indicator.dart';
 import 'package:proplay/widgets/events_feed_view.dart';
 import 'package:proplay/bloc/group/group_bloc.dart';
@@ -115,6 +117,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final isDesktop = ResponsiveBreakpoints.of(context).largerThan(TABLET);
 
     return Scaffold(
+      // Desktop has the button in the top bar.
+      floatingActionButton: isDesktop
+          ? null
+          : const CreateEventButton(fab: true),
       appBar: isDesktop
           ? null
           : AppBar(
@@ -208,10 +214,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
+              const OrganizerCtaCard(),
               Expanded(
                 // The feed never waits on groups: a slow or failed groups
                 // load only affects the "Mis grupos" section below it.
                 child: ListView(
+                  // Room for the floating "Crear evento" button.
+                  padding: EdgeInsets.only(
+                    bottom: !isDesktop && user?.superUser == true
+                        ? kCreateEventFabClearance
+                        : 0,
+                  ),
                   children: [
                     Padding(
                       padding: const EdgeInsets.symmetric(

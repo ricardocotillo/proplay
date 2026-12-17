@@ -12,7 +12,9 @@ import 'package:proplay/utils/app_paths.dart';
 import 'package:proplay/utils/auth_helper.dart';
 import 'package:proplay/utils/event_format.dart';
 import 'package:proplay/utils/refund_policy.dart';
+import 'package:proplay/widgets/create_event_button.dart';
 import 'package:proplay/utils/ticket_groups.dart';
+import 'package:responsive_framework/responsive_framework.dart';
 
 /// "Mis partidos" (`/tickets`): upcoming games first with the free-cancel
 /// deadline, finished ones below.
@@ -29,6 +31,11 @@ class MyTicketsScreen extends StatelessWidget {
             ..add(LoadMyTickets(currentUser.uid)),
       child: Scaffold(
         appBar: AppBar(title: const Text('Mis partidos')),
+        // The desktop top bar already has the button.
+        floatingActionButton:
+            ResponsiveBreakpoints.of(context).largerThan(TABLET)
+            ? null
+            : const CreateEventButton(fab: true),
         body: BlocBuilder<MyTicketsBloc, MyTicketsState>(
           builder: (context, state) {
             if (state is MyTicketsLoading || state is MyTicketsInitial) {
@@ -61,7 +68,18 @@ class MyTicketsScreen extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 900),
                 child: ListView(
-                  padding: const EdgeInsets.all(16),
+                  // Room for the floating "Crear evento" button.
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    16,
+                    16,
+                    16 +
+                        (!ResponsiveBreakpoints.of(context)
+                                    .largerThan(TABLET) &&
+                                currentUser.superUser
+                            ? kCreateEventFabClearance
+                            : 0),
+                  ),
                   children: [
                     if (split.upcoming.isNotEmpty) ...[
                       const _SectionTitle('Próximos'),

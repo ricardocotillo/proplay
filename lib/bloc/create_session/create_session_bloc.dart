@@ -30,7 +30,9 @@ class CreateSessionBloc extends Bloc<CreateSessionEvent, CreateSessionState> {
       if (banner != null) {
         template = template.copyWith(
           bannerUrl: await _storageService.uploadEventBanner(
-            template.groupId,
+            template.groupId.isEmpty
+                ? 'open/${template.creatorId}'
+                : template.groupId,
             banner,
           ),
         );

@@ -128,6 +128,7 @@ While `AuthBloc` is still `AuthInitial`, a spinner `MaterialApp` is shown (no ro
 | `/group/:id/create-event` | `create-event` | `CreateSessionScreen` (superUsers who are owner/admin of the group; others see "Publicar eventos está disponible…" with a back button; `canCreateEvent` in `lib/utils/manage_event.dart`) |
 | `/groups` | `groups` | `GroupsScreen` — the user's groups, create and join by code |
 | `/profile` | `profile` | `ProfileScreen` — saldo, edit profile, saldo history, approve saldo (superUser), log out |
+| `/create-event` | `create-event-open` | `CreateSessionScreen(groupId: '')`: an open event (no group, always public, `creatorId == uid`). superUser only (`canCreateOpenEvent` in `lib/utils/manage_event.dart`, `canCreateOpenEvent()` in `firestore.rules`; `adminRedirect` guards the route). Entry: `CreateEventButton` (desktop top bar; extended floating button on Explorar and Mis partidos on mobile) and `OrganizerCtaCard` (Explorar; closing it lasts the app session) |
 | `/create-group` | `create-group` | `CreateGroupScreen` |
 | `/edit-profile` | `edit-profile` | `EditProfileScreen` |
 | `/purchase-credits` | `purchase-credits` | `PurchaseCreditsScreen` |
@@ -296,7 +297,7 @@ Join/create also writes the reciprocal `users/{uid}/groups/{groupId}` doc. Role 
 
 ### `sessionTemplates/{id}` — `SessionTemplateModel`
 
-Written by `SessionService.createSessionTemplate`, which also inserts the first `liveSessions` doc. Fields: `groupId`, `creatorId`, `title`, `eventDate`, `eventEndDate`, `durationInMinutes` (computed), `maxPlayers`, `totalCost`, `costPerPlayer` (`totalCost / maxPlayers`), `isPrivate`, `sport`, `minAge`, `maxAge`, `desiredGender`, location + GeoFirestore `g` / `l`, optional `district`, `format`, `bannerUrl`.
+Written by `SessionService.createSessionTemplate`, which also inserts the first `liveSessions` doc. Fields: `groupId`, `creatorId`, `title`, `eventDate`, `eventEndDate`, `durationInMinutes` (computed), `maxPlayers`, `totalCost`, `costPerPlayer` (`totalCost / maxPlayers`), `isPrivate`, `sport`, `minAge`, `maxAge`, `desiredGender`, location + GeoFirestore `g` / `l`, optional `district`, `format`, `bannerUrl`. `groupId: ''` marks an **open event** (no group, `isPrivate` always `false`, `creatorId` required); the same marker is on `liveSessions` and `publicEvents`. Only `canCreateOpenEvent` (Dart and rules) decides who may create one; group helpers in the rules return false for an empty `groupId`.
 
 Weekly repeat is built into the create flow (see *Recurring events*); the `rrule` of `docs/sessions.md` is not implemented. Ops script `functions/scripts/createRecurringEvents.ts` creates weekly events from a local CSV with deterministic ids: template `rec_{key}`, live session `rec_{key}_{YYYY-MM-DD}` (see README).
 
@@ -315,7 +316,7 @@ Same scheduling / matchmaking / location fields, plus:
 | `l` | `[lat, lng]` | GeoFirestore pair |
 | `district` | string? | From the map picker (`locality` → `sublocality` → `administrative_area_level_3`); absent on old events |
 | `format` | string? | Optional free text (e.g. "7 vs 7"); absent on old events |
-| `bannerUrl` | string? | Optional banner image download URL (Storage `event_banners/{groupId}/{ts}.jpg`). Set on `sessionTemplates` at creation and copied to the first live session; absent on old events |
+| `bannerUrl` | string? | Optional banner image download URL (Storage `event_banners/{groupId}/{ts}.jpg`, or `event_banners/open/{creatorId}/{ts}.jpg` for an open event). Set on `sessionTemplates` at creation and copied to the first live session; absent on old events |
 
 `SessionUserModel`: `uid`, `firstName`, `lastName`, `profileImageUrl`, `joinedAt`, `receiptUrl?`, `isConfirmed`.
 
