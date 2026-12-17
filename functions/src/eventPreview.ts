@@ -45,8 +45,10 @@ function dateLine(d: Date): string {
     `${p.hour}:${p.minute} ${p.dayPeriod.toLowerCase()}`;
 }
 
+const str = (v: unknown) => (typeof v === 'string' ? v : '');
+
 export function buildEventMeta(id: string, e: PublicEventDoc, now: Date) {
-  if (!e.title) return null;
+  if (typeof e.title !== 'string' || !e.title.trim()) return null;
   const start = e.eventDate?.toDate();
   const ref = e.eventEndDate?.toDate() ?? start;
   if (ref && ref.getTime() + PAST_GRACE_MS < now.getTime()) return null;
@@ -54,7 +56,7 @@ export function buildEventMeta(id: string, e: PublicEventDoc, now: Date) {
   const c = e.costPerPlayer;
   const price = !(typeof c === 'number' && Number.isFinite(c) && c >= 0) ? '' :
     c === 0 ? 'Gratis' : `S/ ${Number.isInteger(c) ? c : c.toFixed(2)}`;
-  const description = [start ? dateLine(start) : '', e.district || e.locationAddress || '', price]
+  const description = [start ? dateLine(start) : '', str(e.district) || str(e.locationAddress), price]
     .filter(Boolean).join(' · ');
 
   const img = e.bannerUrl?.startsWith('https://') ?
@@ -74,9 +76,9 @@ export function injectMeta(html: string, m: NonNullable<ReturnType<typeof buildE
   const set = (h: string, attr: 'property' | 'name', key: string, value: string) =>
     h.replace(metaRe(key), () => `<meta ${attr}="${key}" content="${escapeHtml(value)}" />`);
   let out = html;
-  out = set(out, 'name', 'description', m.description);
+  if (m.description) out = set(out, 'name', 'description', m.description);
   out = set(out, 'property', 'og:title', m.title);
-  out = set(out, 'property', 'og:description', m.description);
+  if (m.description) out = set(out, 'property', 'og:description', m.description);
   out = set(out, 'property', 'og:url', m.url);
   out = set(out, 'property', 'og:image', m.image);
   out = set(out, 'name', 'twitter:image', m.image);

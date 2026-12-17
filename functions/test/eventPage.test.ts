@@ -74,8 +74,12 @@ test('loader: caches, serves stale after failed refresh, cold failure throws', a
   assert.equal(calls, 1);
   t = 61_000; fail = true;
   assert.equal(await load(), '<head>v1'); // stale
-  fail = false;
-  assert.equal(await load(), '<head>v3');
+  assert.equal(calls, 2);
+  t = 90_000;
+  assert.equal(await load(), '<head>v1'); // within TTL of the failure: no refetch
+  assert.equal(calls, 2);
+  t = 122_000; fail = false;
+  assert.equal(await load(), '<head>v3'); // past TTL: fetches and recovers
 
   const cold = makeBaseHtmlLoader(async () => { throw new Error('x'); }, 1, () => 0);
   await assert.rejects(cold());

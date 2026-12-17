@@ -26,6 +26,7 @@ export function makeBaseHtmlLoader(
       cached = {html, at: nowFn()};
     } catch (e) {
       if (!cached) throw e;
+      cached.at = nowFn(); // retry once per TTL during an outage
       console.error('base html refresh failed, serving stale:', (e as Error).message);
     }
     return cached.html;
@@ -77,5 +78,5 @@ export const eventPage = onRequest({region: 'southamerica-east1', invoker: 'publ
   res.status(r.status).set({
     'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': r.cache,
   });
-  if (req.method === 'HEAD') res.end(); else res.send(r.html);
+  res.send(r.html);
 });

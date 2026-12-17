@@ -115,3 +115,21 @@ test('non-numeric or invalid cost omits the price', () => {
     assert.equal(m.description, 'Sáb 19 dic · 7:00 pm · Miraflores');
   }
 });
+
+test('buildEventMeta rejects blank or non-string titles', () => {
+  const now = new Date('2026-12-17T12:00:00Z');
+  assert.equal(buildEventMeta('a', {title: '   '}, now), null);
+  assert.equal(buildEventMeta('a', {title: 42 as any}, now), null);
+});
+
+test('non-string district is ignored; empty description keeps the originals', () => {
+  const now = new Date('2026-12-17T12:00:00Z');
+  const m = buildEventMeta('a', {title: 'T', district: {} as any, locationAddress: 5 as any}, now)!;
+  assert.ok(!m.description.includes('[object'));
+  assert.equal(m.description, '');
+  const html = '<head><meta name="description" content="orig" />' +
+    '<meta property="og:description" content="orig" /><title>x</title></head>';
+  const out = injectMeta(html, m);
+  assert.match(out, /name="description" content="orig"/);
+  assert.match(out, /og:description" content="orig"/);
+});
