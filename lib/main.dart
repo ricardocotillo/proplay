@@ -174,6 +174,12 @@ class _MyAppState extends State<MyApp> {
                           builder: (context, state) => const ProfileScreen(),
                         ),
                         GoRoute(
+                          path: 'create-event',
+                          name: 'create-event-open',
+                          builder: (context, state) =>
+                              const CreateSessionScreen(groupId: ''),
+                        ),
+                        GoRoute(
                           path: 'create-group',
                           name: 'create-group',
                           builder: (context, state) =>

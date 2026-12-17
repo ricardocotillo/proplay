@@ -51,6 +51,9 @@ String? authRedirect({
 
 /// Routes only super users may open (money safety stays in Firestore rules).
 String? adminRedirect({required bool superUser, required String location}) {
-  if (location == '/credit-approval' && !superUser) return '/';
+  if ((location == '/credit-approval' || location == '/create-event') &&
+      !superUser) {
+    return '/';
+  }
   return null;
 }

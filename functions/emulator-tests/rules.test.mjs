@@ -511,6 +511,70 @@ await t('[claim] nobody sets another account\'s document (even with a lock for t
   await assertFails(b.commit());
 });
 
+// --- open events (groupId ''): created by a superUser, no group ---
+await env.withSecurityRulesDisabled(async (c) => {
+  const d = c.firestore();
+  const base = {groupId: '', isPrivate: false, creatorId: 'su1', title: 'Abierto', costPerPlayer: 5, maxPlayers: 10, players: [], playerCount: 0, eventDate: Timestamp.fromMillis(Date.now() - 3600e3)};
+  await setDoc(doc(d, 'liveSessions/open_s'), base);
+  await setDoc(doc(d, 'publicEvents/open_s'), {title: 'Abierto', playerCount: 0});
+  await setDoc(doc(d, 'tickets/open_s_p1'), {...ticket('p1'), sessionId: 'open_s', groupId: ''});
+});
+const su = as('su1');
+const openEv = {groupId: '', isPrivate: false, creatorId: 'su1', title: 'Abierto', costPerPlayer: 5, maxPlayers: 10};
+await t('[open] superUser creates an open template and live session', async () => {
+  await assertSucceeds(setDoc(doc(su, 'sessionTemplates/open_t1'), openEv));
+  await assertSucceeds(setDoc(doc(su, 'liveSessions/open_n1'), openEv));
+});
+await t('[open] a normal user cannot create an open event', async () => {
+  await assertFails(setDoc(doc(bob, 'liveSessions/open_n2'), {...openEv, creatorId: 'bob'}));
+  await assertFails(setDoc(doc(bob, 'sessionTemplates/open_t2'), {...openEv, creatorId: 'bob'}));
+});
+await t('[open] private or missing isPrivate is denied', async () => {
+  await assertFails(setDoc(doc(su, 'liveSessions/open_n3'), {...openEv, isPrivate: true}));
+  const {isPrivate, ...noPriv} = openEv;
+  await assertFails(setDoc(doc(su, 'liveSessions/open_n4'), noPriv));
+});
+await t('[open] foreign or missing creatorId is denied', async () => {
+  await assertFails(setDoc(doc(su, 'liveSessions/open_n5'), {...openEv, creatorId: 'bob'}));
+  const {creatorId, ...noCreator} = openEv;
+  await assertFails(setDoc(doc(su, 'liveSessions/open_n6'), noCreator));
+});
+await t('[open] an open event cannot be created with players', () => assertFails(setDoc(doc(su, 'liveSessions/open_n7'), {...openEv, players: [{uid: 'bob'}], playerCount: 1})));
+await t('[open] creator edits own open event; cannot re-point or make private', async () => {
+  await assertSucceeds(updateDoc(doc(su, 'liveSessions/open_s'), {title: 'Nuevo'}));
+  await assertFails(updateDoc(doc(su, 'liveSessions/open_s'), {groupId: 'g1'}));
+  await assertFails(updateDoc(doc(su, 'liveSessions/open_s'), {isPrivate: true}));
+});
+await t('[open] template: groupId and creatorId are immutable', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'sessionTemplates/grp_t'), {groupId: 'g1', creatorId: 'owner1', isPrivate: false, title: 'T'});
+  });
+  await assertSucceeds(updateDoc(doc(owner, 'sessionTemplates/grp_t'), {title: 'Nuevo'}));
+  await assertFails(updateDoc(doc(owner, 'sessionTemplates/grp_t'), {groupId: '', creatorId: 'owner1'}));
+  await assertFails(updateDoc(doc(su, 'sessionTemplates/open_t1'), {groupId: 'g1'}));
+  await assertFails(updateDoc(doc(su, 'sessionTemplates/open_t1'), {creatorId: 'bob'}));
+  await assertSucceeds(updateDoc(doc(su, 'sessionTemplates/open_t1'), {title: 'Otro'}));
+});
+await t('[open] template: a creator who is not a superUser cannot update or delete it', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'sessionTemplates/open_t_bob'), {groupId: '', creatorId: 'bob', isPrivate: false, title: 'T'});
+  });
+  await assertFails(updateDoc(doc(bob, 'sessionTemplates/open_t_bob'), {title: 'X'}));
+  await assertFails(deleteDoc(doc(bob, 'sessionTemplates/open_t_bob')));
+  await assertSucceeds(deleteDoc(doc(su, 'sessionTemplates/open_t1')));
+});
+await t('[open] a non-creator cannot update an open event', () => assertFails(updateDoc(doc(bob, 'liveSessions/open_s'), {title: 'X'})));
+await t('[open] guest reads publicEvents, signed-in reads the liveSession, guest cannot', async () => {
+  await assertSucceeds(getDoc(doc(anon, 'publicEvents/open_s')));
+  await assertSucceeds(getDoc(doc(bob, 'liveSessions/open_s')));
+  await assertFails(getDoc(doc(anon, 'liveSessions/open_s')));
+});
+await t('[open] creator reads and validates a ticket of an open event; another user cannot read it', async () => {
+  await assertSucceeds(getDoc(doc(su, 'tickets/open_s_p1')));
+  await assertFails(getDoc(doc(bob, 'tickets/open_s_p1')));
+  await assertSucceeds(updateDoc(doc(su, 'tickets/open_s_p1'), {status: 'used', usedAt: ts(), validatedBy: 'su1'}));
+});
+
 await env.cleanup();
 const failed = results.filter((r) => !r).length;
 console.log(`\nrules: ${results.length - failed}/${results.length} passed`);

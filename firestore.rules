@@ -12,26 +12,41 @@ service cloud.firestore {
     }
 
     // Checks whether the authenticated user is a member of the group.
+    // An empty groupId (open event) is never a group: guard it so the
+    // groups//members path is not evaluated.
     function isGroupMember(groupId) {
-      return signedIn()
+      return signedIn() && groupId != ''
         && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
     }
 
     // Checks whether the authenticated user is an owner of the group.
     function isGroupOwner(groupId) {
-      return signedIn()
+      return signedIn() && groupId != ''
         && get(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid)).data.role == "owner";
     }
 
     // Owner or admin of the group (role in the members subcollection).
     function isGroupStaff(groupId) {
-      return signedIn()
+      return signedIn() && groupId != ''
         && get(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid)).data.role in ["owner", "admin"];
     }
 
     function isSuperUser() {
       return signedIn() &&
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.superUser == true;
+    }
+
+    // Open event: no group, public, as its creator.
+    function isOpenEventByCreator(d) {
+      return d.get('groupId', null) == ''
+        && d.get('isPrivate', true) == false
+        && d.get('creatorId', '') == request.auth.uid;
+    }
+
+    // Who may create an open event. To open it to every user, replace
+    // isSuperUser() here and in canCreateOpenEvent (lib/utils/manage_event.dart).
+    function canCreateOpenEvent(d) {
+      return isSuperUser() && isOpenEventByCreator(d);
     }
 
     // -------------------------
@@ -245,11 +260,21 @@ service cloud.firestore {
     // -------------------------
     match /sessionTemplates/{templateId} {
       // Safest default: only group members can read templates
-      allow read: if signedIn() && isGroupMember(resource.data.groupId);
+      // (an open event's template: only its creator)
+      allow read: if signedIn() && (isGroupMember(resource.data.groupId)
+        || (resource.data.get('groupId', 'x') == '' && resource.data.get('creatorId', '') == request.auth.uid));
 
-      // Create/update/delete only group owners
-      allow create: if signedIn() && isGroupOwner(request.resource.data.groupId);
-      allow update, delete: if signedIn() && isGroupOwner(resource.data.groupId);
+      // Create/update/delete only group owners (open events: a superUser creator)
+      allow create: if signedIn() && (canCreateOpenEvent(request.resource.data)
+        || isGroupOwner(request.resource.data.groupId));
+      // groupId and creatorId never change: a group template cannot become
+      // an open one (that needs the superUser create gate) or the reverse.
+      allow update: if signedIn()
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['groupId', 'creatorId'])
+        && (isGroupOwner(resource.data.groupId)
+            || (resource.data.get('groupId', 'x') == '' && resource.data.get('creatorId', '') == request.auth.uid && isSuperUser()));
+      allow delete: if signedIn() && (isGroupOwner(resource.data.groupId)
+        || (resource.data.get('groupId', 'x') == '' && resource.data.get('creatorId', '') == request.auth.uid && isSuperUser()));
     }
 
     // -------------------------
@@ -291,7 +316,8 @@ service cloud.firestore {
 
       // Create: only group owners (usually from template creation), empty,
       // and as the event's creator.
-      allow create: if signedIn() && isGroupOwner(request.resource.data.groupId)
+      allow create: if signedIn()
+        && (canCreateOpenEvent(request.resource.data) || isGroupOwner(request.resource.data.groupId))
         && request.resource.data.get('playerCount', 0) == 0
         && request.resource.data.get('players', []).size() == 0
         && request.resource.data.get('creatorId', request.auth.uid) == request.auth.uid
@@ -304,7 +330,9 @@ service cloud.firestore {
       // seat always matches a debit and a ticket.
       // diff().affectedKeys() lists only changed fields, so legacy docs without isPrivate work.
       allow update: if signedIn()
-        && isGroupOwner(resource.data.groupId)
+        && (isGroupOwner(resource.data.groupId)
+            || (isOpenEventByCreator(resource.data) && isSuperUser()
+                && request.resource.data.isPrivate == false))
         && !request.resource.data.diff(resource.data).affectedKeys()
               .hasAny(['groupId', 'creatorId', 'players', 'playerCount'])
         // The price is frozen once anyone holds a seat: refunds are capped at
@@ -366,7 +394,7 @@ service cloud.firestore {
       // subcollection, same source of truth as isGroupOwner() above, but also
       // recognizes the "admin" role that group owners can grant to members).
       function isGroupOwnerOrAdmin(groupId) {
-        return signedIn()
+        return signedIn() && groupId != ''
           && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
           && get(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid)).data.role in ["owner", "admin"];
       }

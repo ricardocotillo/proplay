@@ -11,6 +11,7 @@ import 'package:proplay/theme/app_colors.dart';
 import 'package:proplay/utils/app_paths.dart';
 import 'package:proplay/utils/auth_helper.dart';
 import 'package:proplay/utils/feed_filters.dart';
+import 'package:proplay/utils/feed_refresh.dart';
 import 'package:proplay/utils/sports.dart';
 import 'package:proplay/widgets/event_card.dart';
 import 'package:proplay/widgets/skeleton.dart';
@@ -39,7 +40,11 @@ class _EventsFeedViewState extends State<EventsFeedView> {
       userGender: user?.gender,
       userAge: user?.age,
     )..add(EventsFeedStarted(lat: widget.userLat, lng: widget.userLng));
+    feedRefresh.addListener(_reload);
   }
+
+  void _reload() =>
+      _bloc.add(EventsFeedStarted(lat: widget.userLat, lng: widget.userLng));
 
   @override
   void didUpdateWidget(EventsFeedView oldWidget) {
@@ -52,6 +57,7 @@ class _EventsFeedViewState extends State<EventsFeedView> {
 
   @override
   void dispose() {
+    feedRefresh.removeListener(_reload);
     _bloc.close();
     super.dispose();
   }

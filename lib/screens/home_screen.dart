@@ -9,6 +9,7 @@ import 'package:proplay/theme/app_colors.dart';
 import 'package:proplay/utils/auth_helper.dart';
 import 'package:proplay/utils/sports.dart';
 import 'package:proplay/widgets/group_events_row.dart';
+import 'package:proplay/widgets/create_event_button.dart';
 import 'package:proplay/widgets/wallet_indicator.dart';
 import 'package:proplay/widgets/events_feed_view.dart';
 import 'package:proplay/bloc/group/group_bloc.dart';
@@ -123,6 +124,7 @@ class _HomeScreenState extends State<HomeScreen> {
               backgroundColor: Theme.of(context).scaffoldBackgroundColor,
               automaticallyImplyLeading: false,
               actions: [
+                const CreateEventButton(compact: true),
                 WalletIndicator(onTap: _showAddCreditsDialog),
                 Padding(
                   padding: const EdgeInsets.only(right: 16.0),

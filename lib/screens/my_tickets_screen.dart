@@ -12,7 +12,9 @@ import 'package:proplay/utils/app_paths.dart';
 import 'package:proplay/utils/auth_helper.dart';
 import 'package:proplay/utils/event_format.dart';
 import 'package:proplay/utils/refund_policy.dart';
+import 'package:proplay/widgets/create_event_button.dart';
 import 'package:proplay/utils/ticket_groups.dart';
+import 'package:responsive_framework/responsive_framework.dart';
 
 /// "Mis partidos" (`/tickets`): upcoming games first with the free-cancel
 /// deadline, finished ones below.
@@ -28,7 +30,13 @@ class MyTicketsScreen extends StatelessWidget {
           MyTicketsBloc(ticketService: TicketService())
             ..add(LoadMyTickets(currentUser.uid)),
       child: Scaffold(
-        appBar: AppBar(title: const Text('Mis partidos')),
+        appBar: AppBar(
+          title: const Text('Mis partidos'),
+          // The desktop top bar already has the button.
+          actions: ResponsiveBreakpoints.of(context).largerThan(TABLET)
+              ? null
+              : const [CreateEventButton(compact: true)],
+        ),
         body: BlocBuilder<MyTicketsBloc, MyTicketsState>(
           builder: (context, state) {
             if (state is MyTicketsLoading || state is MyTicketsInitial) {
