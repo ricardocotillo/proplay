@@ -7,6 +7,7 @@ import 'package:proplay/bloc/auth/auth_bloc.dart';
 import 'package:proplay/bloc/auth/auth_state.dart';
 import 'package:proplay/models/user_model.dart';
 import 'package:proplay/widgets/create_event_button.dart';
+import 'package:proplay/widgets/organizer_cta_card.dart';
 
 class _FakeUser extends Fake implements User {
   @override
@@ -43,7 +44,11 @@ AuthState _signedIn({required bool superUser}) => AuthAuthenticated(
   ),
 );
 
-Future<void> _pump(WidgetTester tester, AuthState state) {
+Future<void> _pump(
+  WidgetTester tester,
+  AuthState state, {
+  Widget child = const CreateEventButton(),
+}) {
   final router = GoRouter(
     routes: [
       GoRoute(
@@ -51,7 +56,7 @@ Future<void> _pump(WidgetTester tester, AuthState state) {
         builder: (_, _) => Scaffold(
           body: BlocProvider<AuthBloc>.value(
             value: _FakeAuthBloc(state),
-            child: const CreateEventButton(),
+            child: child,
           ),
         ),
       ),
@@ -90,14 +95,42 @@ void main() {
     expect(find.text('form'), findsOneWidget);
   });
 
-  testWidgets('"En uno de mis grupos" goes to the groups list', (
+  testWidgets('the fab variant is a floating button for a superUser only', (
     tester,
   ) async {
+    const fab = CreateEventButton(fab: true);
+    await _pump(tester, _signedIn(superUser: true), child: fab);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
+    await _pump(tester, _signedIn(superUser: false), child: fab);
+    expect(find.byType(FloatingActionButton), findsNothing);
+  });
+
+  testWidgets('the organizer card shows for a superUser only', (tester) async {
+    const card = OrganizerCtaCard();
+    await _pump(tester, _signedIn(superUser: false), child: card);
+    expect(find.text('¿Organizas partidos?'), findsNothing);
+    await _pump(tester, _signedIn(superUser: true), child: card);
+    expect(find.text('¿Organizas partidos?'), findsOneWidget);
+  });
+
+  testWidgets('"En uno de mis grupos" goes to the groups list', (tester) async {
     await _pump(tester, _signedIn(superUser: true));
     await tester.tap(find.text('Crear evento'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('En uno de mis grupos'));
     await tester.pumpAndSettle();
     expect(find.text('groups'), findsOneWidget);
+  });
+
+  // Last: the card's closed state lives for the whole app session.
+  testWidgets('closing the organizer card hides it', (tester) async {
+    await _pump(
+      tester,
+      _signedIn(superUser: true),
+      child: const OrganizerCtaCard(),
+    );
+    await tester.tap(find.byTooltip('Cerrar'));
+    await tester.pump();
+    expect(find.text('¿Organizas partidos?'), findsNothing);
   });
 }

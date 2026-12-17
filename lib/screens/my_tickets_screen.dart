@@ -30,13 +30,12 @@ class MyTicketsScreen extends StatelessWidget {
           MyTicketsBloc(ticketService: TicketService())
             ..add(LoadMyTickets(currentUser.uid)),
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Mis partidos'),
-          // The desktop top bar already has the button.
-          actions: ResponsiveBreakpoints.of(context).largerThan(TABLET)
-              ? null
-              : const [CreateEventButton(compact: true)],
-        ),
+        appBar: AppBar(title: const Text('Mis partidos')),
+        // The desktop top bar already has the button.
+        floatingActionButton:
+            ResponsiveBreakpoints.of(context).largerThan(TABLET)
+            ? null
+            : const CreateEventButton(fab: true),
         body: BlocBuilder<MyTicketsBloc, MyTicketsState>(
           builder: (context, state) {
             if (state is MyTicketsLoading || state is MyTicketsInitial) {

@@ -128,7 +128,7 @@ While `AuthBloc` is still `AuthInitial`, a spinner `MaterialApp` is shown (no ro
 | `/group/:id/create-event` | `create-event` | `CreateSessionScreen` (superUsers who are owner/admin of the group; others see "Publicar eventos está disponible…" with a back button; `canCreateEvent` in `lib/utils/manage_event.dart`) |
 | `/groups` | `groups` | `GroupsScreen` — the user's groups, create and join by code |
 | `/profile` | `profile` | `ProfileScreen` — saldo, edit profile, saldo history, approve saldo (superUser), log out |
-| `/create-event` | `create-event-open` | `CreateSessionScreen(groupId: '')`: an open event (no group, always public, `creatorId == uid`). superUser only (`canCreateOpenEvent` in `lib/utils/manage_event.dart`, `canCreateOpenEvent()` in `firestore.rules`; `adminRedirect` guards the route). Entry: `CreateEventButton` (top bar, Explorar and Mis partidos app bars) |
+| `/create-event` | `create-event-open` | `CreateSessionScreen(groupId: '')`: an open event (no group, always public, `creatorId == uid`). superUser only (`canCreateOpenEvent` in `lib/utils/manage_event.dart`, `canCreateOpenEvent()` in `firestore.rules`; `adminRedirect` guards the route). Entry: `CreateEventButton` (desktop top bar; extended floating button on Explorar and Mis partidos on mobile) and `OrganizerCtaCard` (Explorar; closing it lasts the app session) |
 | `/create-group` | `create-group` | `CreateGroupScreen` |
 | `/edit-profile` | `edit-profile` | `EditProfileScreen` |
 | `/purchase-credits` | `purchase-credits` | `PurchaseCreditsScreen` |
