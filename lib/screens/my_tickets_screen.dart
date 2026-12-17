@@ -68,7 +68,18 @@ class MyTicketsScreen extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 900),
                 child: ListView(
-                  padding: const EdgeInsets.all(16),
+                  // Room for the floating "Crear evento" button.
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    16,
+                    16,
+                    16 +
+                        (!ResponsiveBreakpoints.of(context)
+                                    .largerThan(TABLET) &&
+                                currentUser.superUser
+                            ? kCreateEventFabClearance
+                            : 0),
+                  ),
                   children: [
                     if (split.upcoming.isNotEmpty) ...[
                       const _SectionTitle('Próximos'),

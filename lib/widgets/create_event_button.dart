@@ -5,6 +5,10 @@ import 'package:proplay/utils/auth_helper.dart';
 import 'package:proplay/utils/feed_refresh.dart';
 import 'package:proplay/utils/manage_event.dart';
 
+/// Bottom space a scrolling page leaves so the floating button does not
+/// cover its last item.
+const double kCreateEventFabClearance = 88;
+
 /// Asks whether the event is open (no group) or in one of the user's groups,
 /// then goes there. Shared by the button and the organizer card.
 Future<void> showCreateEventChooser(BuildContext context) async {

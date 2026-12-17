@@ -219,6 +219,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 // The feed never waits on groups: a slow or failed groups
                 // load only affects the "Mis grupos" section below it.
                 child: ListView(
+                  // Room for the floating "Crear evento" button.
+                  padding: EdgeInsets.only(
+                    bottom: !isDesktop && user?.superUser == true
+                        ? kCreateEventFabClearance
+                        : 0,
+                  ),
                   children: [
                     Padding(
                       padding: const EdgeInsets.symmetric(

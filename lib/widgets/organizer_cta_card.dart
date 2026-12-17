@@ -8,6 +8,10 @@ import 'package:proplay/widgets/create_event_button.dart';
 /// next launch).
 final ValueNotifier<bool> _dismissed = ValueNotifier<bool>(false);
 
+/// Shows the card again (tests share this state across the whole file).
+@visibleForTesting
+void resetOrganizerCtaCard() => _dismissed.value = false;
+
 /// Card on Explorar telling a verified organizer they can publish an event
 /// without a group. Hidden for everyone else.
 class OrganizerCtaCard extends StatelessWidget {

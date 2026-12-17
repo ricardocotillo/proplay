@@ -68,6 +68,8 @@ Future<void> _pump(
 }
 
 void main() {
+  setUp(resetOrganizerCtaCard);
+
   testWidgets('a superUser sees the create-event button', (tester) async {
     await _pump(tester, _signedIn(superUser: true));
     expect(find.text('Crear evento'), findsOneWidget);
@@ -122,7 +124,6 @@ void main() {
     expect(find.text('groups'), findsOneWidget);
   });
 
-  // Last: the card's closed state lives for the whole app session.
   testWidgets('closing the organizer card hides it', (tester) async {
     await _pump(
       tester,
