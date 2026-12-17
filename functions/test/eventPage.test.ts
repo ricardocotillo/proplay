@@ -66,17 +66,28 @@ test('loader: caches, serves stale after failed refresh, cold failure throws', a
   const load = makeBaseHtmlLoader(async () => {
     calls++;
     if (fail) throw new Error('x');
-    return 'v' + calls;
+    return '<head>v' + calls;
   }, 60_000, () => t);
-  assert.equal(await load(), 'v1');
+  assert.equal(await load(), '<head>v1');
   t = 30_000;
-  assert.equal(await load(), 'v1');
+  assert.equal(await load(), '<head>v1');
   assert.equal(calls, 1);
   t = 61_000; fail = true;
-  assert.equal(await load(), 'v1'); // stale
+  assert.equal(await load(), '<head>v1'); // stale
   fail = false;
-  assert.equal(await load(), 'v3');
+  assert.equal(await load(), '<head>v3');
 
   const cold = makeBaseHtmlLoader(async () => { throw new Error('x'); }, 1, () => 0);
   await assert.rejects(cold());
+});
+
+test('loader rejects empty or non-html bodies: stale kept warm, throws cold', async () => {
+  for (const bad of ['', '  \n', '<p>x</p>']) {
+    let t = 0, body = '<head>ok';
+    const load = makeBaseHtmlLoader(async () => body, 10, () => t);
+    assert.equal(await load(), '<head>ok');
+    t = 20; body = bad;
+    assert.equal(await load(), '<head>ok');
+    await assert.rejects(makeBaseHtmlLoader(async () => bad, 10, () => 0)());
+  }
 });

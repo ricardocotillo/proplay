@@ -21,7 +21,9 @@ export function makeBaseHtmlLoader(
   return async () => {
     if (cached && nowFn() - cached.at < ttlMs) return cached.html;
     try {
-      cached = {html: await fetchFn(), at: nowFn()};
+      const html = await fetchFn();
+      if (!html.trim() || !html.includes('<head')) throw new Error('base html invalid');
+      cached = {html, at: nowFn()};
     } catch (e) {
       if (!cached) throw e;
       console.error('base html refresh failed, serving stale:', (e as Error).message);
