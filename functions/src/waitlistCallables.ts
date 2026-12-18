@@ -7,10 +7,11 @@ import {DOCUMENT_REQUIRED_MESSAGE, hasIdentityDocument, joinError} from './joinP
 import {Sender} from './notify';
 import {applyOffer, holdsOf, notifyOffer, OfferPlan, planOffer, readWaitlist} from './waitlist';
 import {isActiveOffer, MAX_WAITLIST} from './waitlistPolicy';
+import {isId} from './ids';
 
 type Player = {uid?: string};
 
-const sid = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && !v.includes('/');
+const sid = isId;
 
 const numberOr = (v: unknown) => (typeof v === 'number' ? v : NaN);
 

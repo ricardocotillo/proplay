@@ -295,6 +295,31 @@ Rules on roles (they authorize organizer actions in rules and Cloud Functions): 
 
 Join/create also writes the reciprocal `users/{uid}/groups/{groupId}` doc. Role changes must update **both** sides (`GroupService.updateMemberRole` already does).
 
+### `groups/{groupId}/photos/{photoId}` — gallery photo
+
+| Field | Type |
+| --- | --- |
+| `url` | string, the Storage download URL of this photo's own file (the rule requires `https://firebasestorage.googleapis.com/v0/b/{bucket}/o/group_gallery%2F{groupId}%2F{photoId}.jpg…`, so a member cannot point a photo at an outside image) |
+| `storagePath` | string, always `group_gallery/{groupId}/{photoId}.jpg` (the doc id is the file name) |
+| `uploadedBy` | uid of the member who uploaded it |
+| `eventId` | string or **null**; the key is always present. `null` = loose photo; else an event of this group that already started (the rule checks both) |
+| `createdAt` | server timestamp |
+
+Members of the group read; a member creates only their own; nothing updates a photo; the uploader deletes theirs (even after leaving the group) and owner/admin delete any. The file lives in Storage under `group_gallery/{groupId}/` (`storage.rules`: members read, images under 5 MB, the uploader or owner/admin delete). Clients delete the file first, then the document.
+
+### `groups/{groupId}/albums/{albumId}` — gallery album summary
+
+| Field | Type |
+| --- | --- |
+| `eventId` | string or null (null for the loose album) |
+| `title` | string, copied from the event on every sync (a renamed event renames its album); if the event is gone the album keeps its last title (`"Evento"` if it never had one); `"Sin evento"` for the loose album |
+| `eventDate` | timestamp or null, copied the same way |
+| `photoCount` | number |
+| `coverPhotoId`, `coverUrl` | the cover photo and its URL |
+| `updatedAt` | server timestamp |
+
+`albumId` is the event id, or the fixed id `loose` for photos with no event. **Server-written only**: the `onGalleryPhotoWritten` trigger recomputes the album with a `count()` after each photo write (it creates the album, and deletes it when the last photo goes); `setAlbumCover` (callable, owner/admin) changes the cover. Members read; clients never write it. A cover chosen by an organizer is kept until that photo is deleted, then the newest photo takes over. `syncAlbum` reads and writes inside one transaction, so two syncs of the same album are serialized and the last one sees every photo.
+
 ### `sessionTemplates/{id}` — `SessionTemplateModel`
 
 Written by `SessionService.createSessionTemplate`, which also inserts the first `liveSessions` doc. Fields: `groupId`, `creatorId`, `title`, `eventDate`, `eventEndDate`, `durationInMinutes` (computed), `maxPlayers`, `totalCost`, `costPerPlayer` (`totalCost / maxPlayers`), `isPrivate`, `sport`, `minAge`, `maxAge`, `desiredGender`, location + GeoFirestore `g` / `l`, optional `district`, `format`, `bannerUrl`. `groupId: ''` marks an **open event** (no group, `isPrivate` always `false`, `creatorId` required); the same marker is on `liveSessions` and `publicEvents`. Only `canCreateOpenEvent` (Dart and rules) decides who may create one; group helpers in the rules return false for an empty `groupId`.
@@ -489,7 +514,7 @@ Guests tap a card → `/events/:id` (`PublicEventScreen`, "Ingresa para unirte" 
 
 ### Cloud Functions (`functions/`)
 
-TypeScript, Node 22 (Node 20 was decommissioned on 2026-10-30), v2 API, all in `southamerica-east1` (the Firestore database location; a Firestore trigger must be in the DB region). `cancelParticipation`, `joinSession`, `joinWaitlist`, `leaveWaitlist`, `changeDocument` (and the scheduled `expireWaitlistOffers`, `autoCancelUnderfilled`, `recordAttendance`) and the organizer / credit callables, `mirrorPublicEvent` (`onDocumentWritten('liveSessions/{id}')`), and for web push `sendReminders` (scheduled), `notifyCreditApproved` and `claimDeviceToken` (triggers), and `eventPage` (public HTTP function behind the Hosting rewrite `/events/*`: reads `publicEvents/{id}`, fetches the live `https://proplayapp.com/index.html` (in-memory cache 60 s, stale copy if a refresh fails, 502 `no-store` if cold and unavailable) and swaps the `og:`/`twitter:`/title/description tags; title, `Sáb 19 dic · 7:00 pm · district · S/ 15`, banner or sport photo; private, missing, past (> 3 h) events and any error serve the generic page; tag logic in `functions/src/eventPreview.ts`; deploy functions first, check the function answers (curl its URL, expect 200 HTML), then deploy hosting, because the rewrite points to the function). Unit tests: `cd functions && npm test` (`node --test` via `tsx`). Emulator tests: `cd functions && npm run test:emulator` (needs Java; runs `functions/emulator-tests/`: `cancel`, `join` (callable logic, incl. join → cancel → rejoin), `organizer` (credit review, cancel/remove event, check-in) and `reminders` (push sending with a fake sender), `rules` (`firestore.rules` incl. the known open holes), `backfill` (script) and `trigger` (`mirrorPublicEvent` through the Functions emulator), in three emulator runs because the backfill test needs a clean database).
+TypeScript, Node 22 (Node 20 was decommissioned on 2026-10-30), v2 API, all in `southamerica-east1` (the Firestore database location; a Firestore trigger must be in the DB region). `cancelParticipation`, `joinSession`, `joinWaitlist`, `leaveWaitlist`, `changeDocument` (and the scheduled `expireWaitlistOffers`, `autoCancelUnderfilled`, `recordAttendance`) and the organizer / credit callables, `mirrorPublicEvent` (`onDocumentWritten('liveSessions/{id}')`), the gallery's `onGalleryPhotoWritten` (`onDocumentWritten('groups/{groupId}/photos/{photoId}')`: recounts the photo's album with `count()`, creates or deletes the album doc and keeps its cover; `syncAlbum`, tested directly, is its core) and `setAlbumCover` (callable, owner/admin; the photo must belong to the album), and for web push `sendReminders` (scheduled), `notifyCreditApproved` and `claimDeviceToken` (triggers), and `eventPage` (public HTTP function behind the Hosting rewrite `/events/*`: reads `publicEvents/{id}`, fetches the live `https://proplayapp.com/index.html` (in-memory cache 60 s, stale copy if a refresh fails, 502 `no-store` if cold and unavailable) and swaps the `og:`/`twitter:`/title/description tags; title, `Sáb 19 dic · 7:00 pm · district · S/ 15`, banner or sport photo; private, missing, past (> 3 h) events and any error serve the generic page; tag logic in `functions/src/eventPreview.ts`; deploy functions first, check the function answers (curl its URL, expect 200 HTML), then deploy hosting, because the rewrite points to the function). Unit tests: `cd functions && npm test` (`node --test` via `tsx`). Emulator tests: `cd functions && npm run test:emulator` (needs Java; runs `functions/emulator-tests/`: `cancel`, `join` (callable logic, incl. join → cancel → rejoin), `organizer` (credit review, cancel/remove event, check-in) and `reminders` (push sending with a fake sender), `gallery` (`syncAlbum` and `setAlbumCover`), `rules` (`firestore.rules` incl. the known open holes), `backfill` (script) and `trigger` (`mirrorPublicEvent` and `onGalleryPhotoWritten` through the Functions emulator), in three emulator runs because the backfill test needs a clean database).
 
 ### Recurring events (create flow)
 

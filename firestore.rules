@@ -218,6 +218,40 @@ service cloud.firestore {
         // The owner removes members; anyone may leave.
         allow delete: if isOwner(memberId) || isGroupOwner(groupId);
       }
+
+      // Gallery photos: members only. The file is group_gallery/{groupId}/{photoId}.jpg.
+      // `eventId` is always present: null for a loose photo, else an event of this
+      // group that already started. Photos are never edited, only deleted.
+      match /photos/{photoId} {
+        allow read: if isGroupMember(groupId);
+
+        allow create: if isGroupMember(groupId)
+          && request.resource.data.keys().hasOnly(['url', 'storagePath', 'uploadedBy', 'eventId', 'createdAt'])
+          && request.resource.data.keys().hasAll(['url', 'storagePath', 'uploadedBy', 'eventId', 'createdAt'])
+          && request.resource.data.uploadedBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.url is string
+          && request.resource.data.url.matches('https://firebasestorage\\.googleapis\\.com/v0/b/[^/]+/o/group_gallery%2F' + groupId + '%2F' + photoId + '\\.jpg(\\?.*)?')
+          && request.resource.data.storagePath == 'group_gallery/' + groupId + '/' + photoId + '.jpg'
+          && (request.resource.data.eventId == null || (
+                request.resource.data.eventId is string
+                && get(/databases/$(database)/documents/liveSessions/$(request.resource.data.eventId)).data.groupId == groupId
+                && get(/databases/$(database)/documents/liveSessions/$(request.resource.data.eventId)).data.eventDate <= request.time
+              ));
+
+        allow update: if false;
+
+        // The uploader removes their own photo, even after leaving the group;
+        // owner and admin remove any.
+        allow delete: if resource.data.uploadedBy == request.auth.uid || isGroupStaff(groupId);
+      }
+
+      // Album summaries (count, cover, title) are written by the
+      // onGalleryPhotoWritten trigger and the setAlbumCover callable, never by clients.
+      match /albums/{albumId} {
+        allow read: if isGroupMember(groupId);
+        allow write: if false;
+      }
     }
 
     // -------------------------

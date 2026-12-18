@@ -127,6 +127,22 @@ await t('delete of a session with no projection does not break the trigger', asy
   await waitFor(() => pub('z1'), 'z1 projection after odd delete');
 });
 
+await t('gallery: a photo write creates the album summary; the last delete removes it', async () => {
+  const album = async () => {
+    const s = await db.doc('groups/gal-trigger/albums/loose').get();
+    return s.exists ? s.data() : null;
+  };
+  await db.doc('groups/gal-trigger/photos/p1').set({
+    url: 'http://x/p1.jpg', storagePath: 'group_gallery/gal-trigger/p1.jpg', uploadedBy: 'u1',
+    eventId: null, createdAt: Timestamp.now(),
+  });
+  const a = await waitFor(async () => { const x = await album(); return x?.photoCount === 1 ? x : null; }, 'loose album');
+  assert.equal(a.coverPhotoId, 'p1');
+  assert.equal(a.title, 'Sin evento');
+  await db.doc('groups/gal-trigger/photos/p1').delete();
+  await waitFor(async () => (await album()) === null, 'loose album removed');
+});
+
 const failed = results.filter((r) => !r).length;
 console.log(`\ntrigger: ${results.length - failed}/${results.length} passed`);
 process.exit(failed ? 1 : 0);
