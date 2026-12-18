@@ -8,6 +8,7 @@ export {cancelParticipation} from './cancelParticipation';
 export {changeDocument} from './changeDocument';
 export {joinSession} from './joinSession';
 export {mirrorPublicEvent} from './publicEvents';
+export {eventPage} from './eventPage';
 export {cancelEvent, checkInPlayer, removePlayer} from './organizer';
 export {reviewCreditPurchase} from './reviewCreditPurchase';
 export {claimDeviceToken, notifyCreditApproved, sendReminders} from './reminders';

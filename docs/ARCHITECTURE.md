@@ -106,7 +106,7 @@ Feature BLoCs (`SessionBloc`, `SessionDetailBloc`, `CreateSessionBloc`, `GroupDe
 Redirect rules:
 
 - Unauthenticated users may only visit `/welcome`, `/login` and `/registration`. A guest on `/` goes to `/welcome`; a guest on any other gated deep link (e.g. the ticket QR `/validate-ticket?id=&token=`) goes to `/login?from=<that link>` and returns to it after signing in.
-- URLs are real paths (`usePathUrlStrategy()` in `main`), not `/#/...`: the ticket QR and shared event links (`https://proplayapp.com/events/<id>`) depend on it. Hosting rewrites `**` to `index.html`.
+- URLs are real paths (`usePathUrlStrategy()` in `main`), not `/#/...`: the ticket QR and shared event links (`https://proplayapp.com/events/<id>`) depend on it. Hosting rewrites `/events/*` to the `eventPage` function (per-event Open Graph tags for link previews, see Cloud Functions) and `**` to `index.html`.
 - Authenticated users hitting those three routes go to `?from=` when it is a safe in-app path (`safeFrom` in `lib/utils/auth_redirect.dart`), else `/`. Build auth links with `authPath('/login' | '/registration', from: ...)`: the guest event CTA and the desktop top bar (on `/events/:id`) do, so a guest returns to the event after signing up or in.
 - Custom scheme `proplay://success|pending|failure` remaps to `/payment/...` (Mercado Pago return path; not the live Yape flow).
 
@@ -222,7 +222,7 @@ Defined in `lib/utils/auth_helper.dart`. After a write that changes the user doc
 
 - Mobile and tablet: `AppBottomNav` for signed-in users on the top level of a destination (`showsBottomNav`); no drawer. Destinations: Explorar, Mis partidos, Grupos, Perfil (`lib/utils/shell_nav.dart`).
 - Desktop (above tablet): `AppShell` renders `AppTopBar` (brand, the four destinations, wallet, avatar menu; guests get Ingresar / Crear cuenta) above every page of the `ShellRoute`; pages keep their own app bar, flattened by the shell.
-- Sport photos: `assets/images/sports/{sport}-{1..3}.webp` (sources in `CREDITS.md` there); `sportPhoto(sport, seed)` in `lib/utils/sports.dart` picks a stable variant per event id for events without a banner.
+- Sport photos: `assets/images/sports/{sport}-{1..3}.webp` (sources in `CREDITS.md` there); `sportPhoto(sport, seed)` in `lib/utils/sports.dart` picks a stable variant per event id for events without a banner. Link previews use 9 JPGs (960x504) in `web/og/` (sources in `web/og/CREDITS.md`); `eventPage` picks the variant with the same `stableHash`, so it matches the in-app card.
 - Helpers: `ResponsiveLayout`, `ResponsiveConstrainedBox` in `lib/widgets/responsive_layout.dart`.
 
 Theme: primary `#BA1B1D`, light surfaces. Set in `MaterialApp.router`.
@@ -489,7 +489,7 @@ Guests tap a card → `/events/:id` (`PublicEventScreen`, "Ingresa para unirte" 
 
 ### Cloud Functions (`functions/`)
 
-TypeScript, Node 22 (Node 20 was decommissioned on 2026-10-30), v2 API, all in `southamerica-east1` (the Firestore database location; a Firestore trigger must be in the DB region). `cancelParticipation`, `joinSession`, `joinWaitlist`, `leaveWaitlist`, `changeDocument` (and the scheduled `expireWaitlistOffers`, `autoCancelUnderfilled`, `recordAttendance`) and the organizer / credit callables, `mirrorPublicEvent` (`onDocumentWritten('liveSessions/{id}')`), and for web push `sendReminders` (scheduled), `notifyCreditApproved` and `claimDeviceToken` (triggers). Unit tests: `cd functions && npm test` (`node --test` via `tsx`). Emulator tests: `cd functions && npm run test:emulator` (needs Java; runs `functions/emulator-tests/`: `cancel`, `join` (callable logic, incl. join → cancel → rejoin), `organizer` (credit review, cancel/remove event, check-in) and `reminders` (push sending with a fake sender), `rules` (`firestore.rules` incl. the known open holes), `backfill` (script) and `trigger` (`mirrorPublicEvent` through the Functions emulator), in three emulator runs because the backfill test needs a clean database).
+TypeScript, Node 22 (Node 20 was decommissioned on 2026-10-30), v2 API, all in `southamerica-east1` (the Firestore database location; a Firestore trigger must be in the DB region). `cancelParticipation`, `joinSession`, `joinWaitlist`, `leaveWaitlist`, `changeDocument` (and the scheduled `expireWaitlistOffers`, `autoCancelUnderfilled`, `recordAttendance`) and the organizer / credit callables, `mirrorPublicEvent` (`onDocumentWritten('liveSessions/{id}')`), and for web push `sendReminders` (scheduled), `notifyCreditApproved` and `claimDeviceToken` (triggers), and `eventPage` (public HTTP function behind the Hosting rewrite `/events/*`: reads `publicEvents/{id}`, fetches the live `https://proplayapp.com/index.html` (in-memory cache 60 s, stale copy if a refresh fails, 502 `no-store` if cold and unavailable) and swaps the `og:`/`twitter:`/title/description tags; title, `Sáb 19 dic · 7:00 pm · district · S/ 15`, banner or sport photo; private, missing, past (> 3 h) events and any error serve the generic page; tag logic in `functions/src/eventPreview.ts`; deploy functions first, check the function answers (curl its URL, expect 200 HTML), then deploy hosting, because the rewrite points to the function). Unit tests: `cd functions && npm test` (`node --test` via `tsx`). Emulator tests: `cd functions && npm run test:emulator` (needs Java; runs `functions/emulator-tests/`: `cancel`, `join` (callable logic, incl. join → cancel → rejoin), `organizer` (credit review, cancel/remove event, check-in) and `reminders` (push sending with a fake sender), `rules` (`firestore.rules` incl. the known open holes), `backfill` (script) and `trigger` (`mirrorPublicEvent` through the Functions emulator), in three emulator runs because the backfill test needs a clean database).
 
 ### Recurring events (create flow)
 
@@ -661,7 +661,7 @@ session_receipts/{sessionId}/receipt_{uid}_{ts}.jpg
 
 `cors.json` exists at repo root for Storage CORS on web.
 
-Hosting: `public: build/web`, SPA rewrite `** → /index.html`. Public ticket links assume [https://proplayapp.com](https://proplayapp.com).
+Hosting: `public: build/web`, rewrites `/events/* → eventPage` (function) and SPA `** → /index.html`. Public ticket links assume [https://proplayapp.com](https://proplayapp.com).
 
 ---
 
