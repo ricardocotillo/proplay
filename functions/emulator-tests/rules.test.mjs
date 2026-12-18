@@ -575,6 +575,91 @@ await t('[open] creator reads and validates a ticket of an open event; another u
   await assertSucceeds(updateDoc(doc(su, 'tickets/open_s_p1'), {status: 'used', usedAt: ts(), validatedBy: 'su1'}));
 });
 
+// --- gallery: groups/{g}/photos and groups/{g}/albums ---
+await env.withSecurityRulesDisabled(async (ctx) => {
+  const d = ctx.firestore();
+  await setDoc(doc(d, 'groups/galg'), {name: 'Gallery group'});
+  await setDoc(doc(d, 'groups/galg/members/gown'), {role: 'owner'});
+  await setDoc(doc(d, 'groups/galg/members/gadm'), {role: 'admin'});
+  await setDoc(doc(d, 'groups/galg/members/gmem'), {role: 'member'});
+  await setDoc(doc(d, 'groups/galg/members/gmem2'), {role: 'member'});
+  await setDoc(doc(d, 'liveSessions/gev_past'), {groupId: 'galg', eventDate: Timestamp.fromMillis(Date.now() - 3600e3)});
+  await setDoc(doc(d, 'liveSessions/gev_future'), {groupId: 'galg', eventDate: Timestamp.fromMillis(Date.now() + 3600e3)});
+  await setDoc(doc(d, 'liveSessions/gev_other'), {groupId: 'g2', eventDate: Timestamp.fromMillis(Date.now() - 3600e3)});
+  const seed = (id, uid) => setDoc(doc(d, 'groups/galg/photos/' + id), {
+    url: 'http://x/' + id + '.jpg', storagePath: `group_gallery/galg/${id}.jpg`, uploadedBy: uid, eventId: null, createdAt: Timestamp.now(),
+  });
+  for (const id of ['pm1', 'pm2', 'pm3', 'pm4', 'pm5']) await seed(id, 'gmem');
+  await seed('po1', 'gmem2');
+  await seed('pg1', 'gghost'); // uploaded by someone who is no longer a member
+  await setDoc(doc(d, 'groups/galg/albums/loose'), {eventId: null, title: 'Sin evento', eventDate: null, photoCount: 6, coverPhotoId: 'pm1', coverUrl: 'http://x/pm1.jpg'});
+});
+const photo = (id, uid, over = {}) => ({
+  url: `https://firebasestorage.googleapis.com/v0/b/demo/o/group_gallery%2Fgalg%2F${id}.jpg?alt=media&token=t`, storagePath: `group_gallery/galg/${id}.jpg`, uploadedBy: uid, eventId: null, createdAt: serverTimestamp(), ...over,
+});
+const gp = (ctxUid, id) => doc(as(ctxUid), 'groups/galg/photos/' + id);
+
+await t('[gallery] member reads photos and albums; a non-member and a guest cannot', async () => {
+  await assertSucceeds(getDoc(gp('gmem', 'pm1')));
+  await assertSucceeds(getDoc(doc(as('gmem'), 'groups/galg/albums/loose')));
+  await assertFails(getDoc(gp('outsider', 'pm1')));
+  await assertFails(getDoc(doc(as('outsider'), 'groups/galg/albums/loose')));
+  await assertFails(getDoc(doc(anon, 'groups/galg/photos/pm1')));
+  await assertFails(getDocs(collection(as('outsider'), 'groups/galg/photos')));
+});
+await t('[gallery] member creates a loose photo and a photo of a started event of the group', async () => {
+  await assertSucceeds(setDoc(gp('gmem', 'n1'), photo('n1', 'gmem')));
+  await assertSucceeds(setDoc(gp('gmem', 'n2'), photo('n2', 'gmem', {eventId: 'gev_past'})));
+});
+await t('[gallery] a non-member cannot create a photo', () => assertFails(setDoc(gp('outsider', 'n3'), photo('n3', 'outsider'))));
+await t('[gallery] cannot create as another user', () => assertFails(setDoc(gp('gmem', 'n4'), photo('n4', 'gmem2'))));
+await t('[gallery] cannot create with an extra field', () => assertFails(setDoc(gp('gmem', 'n5'), photo('n5', 'gmem', {likes: 1}))));
+await t('[gallery] cannot create without the eventId key', async () => {
+  const p = photo('n6', 'gmem');
+  delete p.eventId;
+  await assertFails(setDoc(gp('gmem', 'n6'), p));
+});
+await t('[gallery] cannot create with a storagePath of another file or group', async () => {
+  await assertFails(setDoc(gp('gmem', 'n7'), photo('n7', 'gmem', {storagePath: 'group_gallery/galg/other.jpg'})));
+  await assertFails(setDoc(gp('gmem', 'n8'), photo('n8', 'gmem', {storagePath: 'group_gallery/g2/n8.jpg'})));
+});
+await t('[gallery] cannot create with a url that is not this photo\'s Storage file', async () => {
+  await assertFails(setDoc(gp('gmem', 'u1'), photo('u1', 'gmem', {url: 'https://tracker.example.com/pixel.gif'})));
+  await assertFails(setDoc(gp('gmem', 'u2'), photo('u2', 'gmem', {url: 'http://x/u2.jpg'})));
+  await assertFails(setDoc(gp('gmem', 'u3'), photo('u3', 'gmem', {url: 'https://firebasestorage.googleapis.com/v0/b/demo/o/group_gallery%2Fgalg%2Fother.jpg?alt=media'})));
+  await assertFails(setDoc(gp('gmem', 'u4'), photo('u4', 'gmem', {url: 'https://firebasestorage.googleapis.com/v0/b/demo/o/group_gallery%2Fg2%2Fu4.jpg?alt=media'})));
+});
+await t('[gallery] cannot create with a client createdAt', () => assertFails(setDoc(gp('gmem', 'n9'), photo('n9', 'gmem', {createdAt: Timestamp.now()}))));
+await t('[gallery] cannot create in an event of another group, a future event or a missing event', async () => {
+  await assertFails(setDoc(gp('gmem', 'n10'), photo('n10', 'gmem', {eventId: 'gev_other'})));
+  await assertFails(setDoc(gp('gmem', 'n11'), photo('n11', 'gmem', {eventId: 'gev_future'})));
+  await assertFails(setDoc(gp('gmem', 'n12'), photo('n12', 'gmem', {eventId: 'gev_missing'})));
+  await assertFails(setDoc(gp('gmem', 'n13'), photo('n13', 'gmem', {eventId: 123})));
+});
+await t('[gallery] the owner of another group cannot write into this one', () => assertFails(setDoc(gp('mallory', 'n14'), photo('n14', 'mallory'))));
+await t('[gallery] nobody updates a photo, not even the uploader or the owner', async () => {
+  await assertFails(updateDoc(gp('gmem', 'pm1'), {eventId: 'gev_past'}));
+  await assertFails(updateDoc(gp('gown', 'pm1'), {url: 'http://x/y.jpg'}));
+});
+await t('[gallery] the uploader deletes their own photo', () => assertSucceeds(deleteDoc(gp('gmem', 'pm2'))));
+await t('[gallery] another plain member cannot delete it', () => assertFails(deleteDoc(gp('gmem2', 'pm3'))));
+await t('[gallery] owner and admin delete any photo', async () => {
+  await assertSucceeds(deleteDoc(gp('gown', 'pm3')));
+  await assertSucceeds(deleteDoc(gp('gadm', 'pm4')));
+});
+await t('[gallery] a user who left the group still deletes their own photo, but not anyone else\'s', async () => {
+  await assertFails(deleteDoc(gp('outsider', 'po1')));
+  await assertSucceeds(deleteDoc(gp('gghost', 'pg1')));
+});
+await t('[gallery] the owner of another group cannot delete it', () => assertFails(deleteDoc(gp('mallory', 'pm5'))));
+await t('[gallery] nobody writes albums from a client, not even the owner', async () => {
+  const a = (uid) => doc(as(uid), 'groups/galg/albums/loose');
+  await assertFails(setDoc(doc(as('gown'), 'groups/galg/albums/new'), {title: 'x', photoCount: 1}));
+  await assertFails(updateDoc(a('gown'), {coverPhotoId: 'pm1'}));
+  await assertFails(updateDoc(a('gmem'), {photoCount: 99}));
+  await assertFails(deleteDoc(a('gown')));
+});
+
 await env.cleanup();
 const failed = results.filter((r) => !r).length;
 console.log(`\nrules: ${results.length - failed}/${results.length} passed`);
