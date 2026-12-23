@@ -51,6 +51,7 @@ import 'package:proplay/screens/credit_approval_screen.dart';
 import 'package:proplay/widgets/app_shell.dart';
 import 'package:proplay/screens/validate_ticket_screen.dart';
 import 'package:proplay/theme/app_theme.dart';
+import 'package:proplay/theme/map_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -401,6 +402,7 @@ class _MyAppState extends State<MyApp> {
             }
 
             return MaterialApp.router(
+              localizationsDelegates: kThirdPartyLocalizations,
               debugShowCheckedModeBanner: false,
               builder: (context, child) => ResponsiveBreakpoints.builder(
                 child: child!,

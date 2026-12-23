@@ -801,6 +801,7 @@ Intended direction (from project guidelines):
 | [geofirestore.md](geofirestore.md) | Geohash query background |
 | [notes/join-session-server-side.md](notes/join-session-server-side.md) | Future work: move join + credit approval server-side and tighten rules |
 | [map_picker.md](map_picker.md) | `map_location_picker` vendor notes |
+| [superpowers/specs/2026-12-23-map-dark-theme-design.md](superpowers/specs/2026-12-23-map-dark-theme-design.md) | Location picker theme and layout (`LocationPicker`, `PickerLayout`, `map_theme.dart`) |
 | [reporte.md](reporte.md) / [reporte_pasarela.md](reporte_pasarela.md) | Spanish stakeholder reports |
 
 ---
