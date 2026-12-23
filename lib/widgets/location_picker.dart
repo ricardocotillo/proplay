@@ -1,8 +1,12 @@
+// CupertinoTheme from Flutter's library: the third-party card reads that one.
+// ignore_for_file: deprecated_member_use
+import 'package:flutter/cupertino.dart' show CupertinoTheme;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:map_location_picker/map_location_picker.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 
+import 'package:proplay/theme/app_colors.dart';
 import 'package:proplay/theme/map_theme.dart';
 import 'package:proplay/utils/constants.dart';
 import 'package:proplay/utils/district_utils.dart';
@@ -30,10 +34,6 @@ const kPickerStrings = MapLocationPickerStrings(
 
 String _matchingAddresses(int count) =>
     count == 1 ? '1 dirección coincidente' : '$count direcciones coincidentes';
-
-/// Map padding that keeps the Google logo and terms link above the bottom card,
-/// as the Maps terms require. Android/iOS only: web puts the card below the map.
-const double kPickerMapBottomInset = 200;
 
 /// Data class for location selection result
 class LocationResult {
@@ -80,10 +80,10 @@ class _LocationPickerState extends State<LocationPicker> {
 
   late final Future<LatLng> _initialPositionFuture;
 
-  /// Web only: shared by the map and the card placed below it. The config is
-  /// kept too: a new instance makes the package notify the card mid-build.
+  /// Shared by the map and the card below it. The config is kept too: a new
+  /// instance makes the package notify the card mid-build.
   MapLocationPickerController? _controller;
-  MapLocationPickerConfig? _webConfig;
+  MapLocationPickerConfig? _config;
 
   @override
   void initState() {
@@ -149,23 +149,16 @@ class _LocationPickerState extends State<LocationPicker> {
           );
         }
 
-        final config = MapLocationPickerConfig(
+        final newConfig = MapLocationPickerConfig(
           apiKey: apiKey,
           mapStyle: kDarkMapStyle,
           strings: kPickerStrings,
           fabTooltip: 'Mi ubicación',
-          // The card also pads for the system navigation bar.
-          mapBottomInset:
-              kPickerMapBottomInset + MediaQuery.paddingOf(context).bottom,
           initialPosition: initialPosition,
-          // On web the card sits below the map (see _buildWebPicker), and the
-          // buttons move up so they don't cover the terms link.
-          bottomCardBuilder: kIsWeb
-              ? (_, _, _, _, _, _, _) => const SizedBox.shrink()
-              : null,
-          floatingControlsPosition: kIsWeb
-              ? FloatingControlsPosition.topEnd
-              : FloatingControlsPosition.bottomEnd,
+          // The card sits below the map so it never covers the Google logo and
+          // terms link, and the buttons move up for the same reason.
+          bottomCardBuilder: (_, _, _, _, _, _, _) => const SizedBox.shrink(),
+          floatingControlsPosition: FloatingControlsPosition.topEnd,
           onNext: (result) {
             if (result != null && result.geometry != null) {
               widget.onLocationSelected(
@@ -188,22 +181,22 @@ class _LocationPickerState extends State<LocationPicker> {
         final searchConfig = SearchConfig(apiKey: apiKey, hideOnEmpty: true);
 
         return MapDarkTheme(
-          child: kIsWeb
-              ? _buildWebPicker(context, config, searchConfig)
-              : MapLocationPicker(config: config, searchConfig: searchConfig),
+          // A context under the dark theme: the card and its sheets read it.
+          child: Builder(
+            builder: (context) =>
+                _buildPicker(context, newConfig, searchConfig),
+          ),
         );
       },
     );
   }
 
-  /// `google_maps_flutter_web` ignores map padding, so the package's card would
-  /// cover the Google logo and terms link. The card goes below the map instead.
-  Widget _buildWebPicker(
+  Widget _buildPicker(
     BuildContext context,
     MapLocationPickerConfig newConfig,
     SearchConfig searchConfig,
   ) {
-    final config = _webConfig ??= newConfig;
+    final config = _config ??= newConfig;
     // Initialised here, before the card listens, for the same reason.
     final controller = _controller ??= MapLocationPickerController(
       config: config,
@@ -211,37 +204,71 @@ class _LocationPickerState extends State<LocationPicker> {
     // The package's bottom sheets don't intercept pointers, so on web a tap on
     // one also reaches the map under it. Cover the map while a sheet is open.
     final sheetOpen = ModalRoute.of(context)?.isCurrent == false;
-    return Column(
-      children: [
-        Expanded(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              MapLocationPicker(
-                config: config,
-                searchConfig: searchConfig,
-                controller: controller,
-              ),
-              if (sheetOpen) PointerInterceptor(child: const SizedBox.expand()),
-            ],
+    return PickerLayout(
+      map: Stack(
+        fit: StackFit.expand,
+        children: [
+          MapLocationPicker(
+            config: config,
+            searchConfig: searchConfig,
+            controller: controller,
           ),
+          if (sheetOpen) PointerInterceptor(child: const SizedBox.expand()),
+        ],
+      ),
+      // This context, not one inside the card: the card's sheets must inherit
+      // the picker theme, without the card's brand red.
+      card: ListenableBuilder(
+        listenable: controller,
+        builder: (_, _) => defaultBottomCard(
+          context,
+          controller.result,
+          controller.address,
+          controller.isLoading,
+          controller.results,
+          config,
+          controller.confirm,
+          onResultSelected: controller.selectResult,
         ),
-        ListenableBuilder(
-          listenable: controller,
-          builder: (context, _) => MediaQuery.viewInsetsOf(context).bottom > 0
-              ? const SizedBox.shrink()
-              : defaultBottomCard(
-                  context,
-                  controller.result,
-                  controller.address,
-                  controller.isLoading,
-                  controller.results,
-                  config,
-                  controller.confirm,
-                  onResultSelected: controller.selectResult,
+      ),
+    );
+  }
+}
+
+/// The map with the address card below it.
+class PickerLayout extends StatelessWidget {
+  final Widget map;
+  final Widget card;
+
+  const PickerLayout({super.key, required this.map, required this.card});
+
+  @override
+  Widget build(BuildContext context) {
+    // Rebuilds when the keyboard resizes the body.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Read from the view: the screen's Scaffold consumes the inset.
+        final keyboardOpen = View.of(context).viewInsets.bottom > 0;
+        return Column(
+          children: [
+            Expanded(child: map),
+            if (!keyboardOpen)
+              // Large text scrolls the card instead of squeezing the map out.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: constraints.maxHeight / 2,
                 ),
-        ),
-      ],
+                child: SingleChildScrollView(
+                  child: CupertinoTheme(
+                    data: CupertinoTheme.of(context)
+                        .copyWith(primaryColor: AppColors.brand),
+                    child: card,
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

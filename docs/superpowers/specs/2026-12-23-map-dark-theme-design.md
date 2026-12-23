@@ -40,3 +40,11 @@ The app themes itself through `material_ui`. `map_location_picker` 4.0.1 imports
 ## Left to the builder
 
 Exact map style colors and which theme fields are needed.
+
+## Update 2026-12-23: what changed during review
+
+The sections above record the first design. These points replace them.
+
+- **Card below the map, on every platform.** A card floating over the map covers the Google logo and terms link: web ignores map padding, and a fixed mobile inset breaks with large text. `PickerLayout` puts the package's own card under the map, hides it while the keyboard is open and caps it at half the height. The map buttons sit at the top right.
+- **New dependencies.** `pointer_interceptor` stops taps on the picker's sheets from reaching the map on web. `flutter_localizations` gives the sheets Spanish labels for screen readers.
+- **Sheet actions are light, not brand red,** for contrast on the dark sheet. Only the card's Confirm button keeps the brand red.

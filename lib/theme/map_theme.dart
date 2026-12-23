@@ -2,17 +2,35 @@
 // `Theme`, not the `material_ui` one that AppTheme.dark builds.
 // ignore_for_file: deprecated_member_use
 import 'package:flutter/cupertino.dart'
-    show CupertinoThemeData, DefaultCupertinoLocalizations;
+    show CupertinoLocalizations, CupertinoThemeData;
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'package:proplay/theme/app_colors.dart';
 
 /// Third-party sheets use Flutter's material, which `material_ui`'s app does
 /// not localize; without these they throw when opened.
 const List<LocalizationsDelegate<dynamic>> kThirdPartyLocalizations = [
-  DefaultMaterialLocalizations.delegate,
-  DefaultCupertinoLocalizations.delegate,
+  _Spanish<MaterialLocalizations>(GlobalMaterialLocalizations.delegate),
+  _Spanish<CupertinoLocalizations>(GlobalCupertinoLocalizations.delegate),
 ];
+
+/// Loads Spanish whatever the app locale is: setting the app locale would leave
+/// `material_ui`, which only ships English, without its own strings.
+class _Spanish<T> extends LocalizationsDelegate<T> {
+  final LocalizationsDelegate<T> delegate;
+
+  const _Spanish(this.delegate);
+
+  @override
+  bool isSupported(Locale locale) => true;
+
+  @override
+  Future<T> load(Locale locale) => delegate.load(const Locale('es'));
+
+  @override
+  bool shouldReload(_Spanish<T> old) => false;
+}
 
 /// The dark theme for third-party map widgets.
 class MapDarkTheme extends StatelessWidget {
@@ -40,7 +58,9 @@ class MapDarkTheme extends StatelessWidget {
         ),
         cupertinoOverrideTheme: const CupertinoThemeData(
           brightness: Brightness.dark,
-          primaryColor: AppColors.brand,
+          // Sheet actions: brand red is unreadable on the dark sheet. The
+          // card's Confirm button restores it (see PickerLayout).
+          primaryColor: AppColors.text,
           primaryContrastingColor: Colors.white,
         ),
       ),

@@ -109,3 +109,5 @@ Run the web app, open create event, check picker, suggestions, both bottom sheet
 git add lib/theme/map_theme.dart lib/widgets/location_picker.dart lib/screens/session_map_screen.dart test/map_theme_test.dart
 git commit -m "feat: dark theme for location picker and session map"
 ```
+
+> Review changes after this plan ran are recorded at the end of the [design](../specs/2026-12-23-map-dark-theme-design.md).

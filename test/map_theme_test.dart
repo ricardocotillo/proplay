@@ -31,7 +31,8 @@ void main() {
     // Brand red on the disabled Confirm button hides the loading spinner.
     expect(theme.progressIndicatorTheme.color, AppColors.text);
     expect(cupertino.brightness, Brightness.dark);
-    expect(cupertino.primaryColor, AppColors.brand);
+    // Sheet actions and "Cancelar": brand red is unreadable on the dark sheet.
+    expect(cupertino.primaryColor, AppColors.text);
     expect(cupertino.primaryContrastingColor, Colors.white);
   });
 
@@ -66,6 +67,12 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('sheet'), findsOneWidget);
     expect(brightness, Brightness.dark);
+    // Screen readers announce the sheet's dismiss actions in Spanish.
+    expect(MaterialLocalizations.of(inside).cancelButtonLabel, 'Cancelar');
+    expect(
+      CupertinoLocalizations.of(inside).modalBarrierDismissLabel,
+      isNot('Dismiss'),
+    );
   });
 
   test('map style is valid JSON', () {
