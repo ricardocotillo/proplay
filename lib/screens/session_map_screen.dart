@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:proplay/theme/map_theme.dart';
 
 class SessionMapScreen extends StatelessWidget {
   final String title;
@@ -24,6 +25,7 @@ class SessionMapScreen extends StatelessWidget {
       body: Stack(
         children: [
           GoogleMap(
+            style: kDarkMapStyle,
             initialCameraPosition: CameraPosition(target: position, zoom: 15),
             markers: {
               Marker(

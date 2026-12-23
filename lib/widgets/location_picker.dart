@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:map_location_picker/map_location_picker.dart';
 
+import 'package:proplay/theme/map_theme.dart';
 import 'package:proplay/utils/constants.dart';
 import 'package:proplay/utils/district_utils.dart';
 
@@ -108,33 +109,36 @@ class _LocationPickerState extends State<LocationPicker> {
           );
         }
 
-        return MapLocationPicker(
-          config: MapLocationPickerConfig(
-            apiKey: apiKey,
-            initialPosition: initialPosition,
-            onNext: (result) {
-              if (result != null && result.geometry != null) {
-                widget.onLocationSelected(
-                  LocationResult(
-                    lat: result.geometry!.location.lat,
-                    lng: result.geometry!.location.lng,
-                    address: result.formattedAddress,
-                    district: districtFromComponents([
-                      for (final c in result.addressComponents ?? [])
-                        (
-                          name: c.longName ?? '',
-                          types: List<String>.from(c.types),
-                        ),
-                    ]),
-                  ),
-                );
-              }
-            },
-          ),
-          searchConfig: SearchConfig(
-            apiKey: apiKey,
-            searchHintText: 'Buscar ubicación...',
-            hideOnEmpty: true,
+        return MapDarkTheme(
+          child: MapLocationPicker(
+            config: MapLocationPickerConfig(
+              apiKey: apiKey,
+              mapStyle: kDarkMapStyle,
+              initialPosition: initialPosition,
+              onNext: (result) {
+                if (result != null && result.geometry != null) {
+                  widget.onLocationSelected(
+                    LocationResult(
+                      lat: result.geometry!.location.lat,
+                      lng: result.geometry!.location.lng,
+                      address: result.formattedAddress,
+                      district: districtFromComponents([
+                        for (final c in result.addressComponents ?? [])
+                          (
+                            name: c.longName ?? '',
+                            types: List<String>.from(c.types),
+                          ),
+                      ]),
+                    ),
+                  );
+                }
+              },
+            ),
+            searchConfig: SearchConfig(
+              apiKey: apiKey,
+              searchHintText: 'Buscar ubicación...',
+              hideOnEmpty: true,
+            ),
           ),
         );
       },
