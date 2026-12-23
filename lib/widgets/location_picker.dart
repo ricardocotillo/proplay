@@ -6,6 +6,34 @@ import 'package:proplay/theme/map_theme.dart';
 import 'package:proplay/utils/constants.dart';
 import 'package:proplay/utils/district_utils.dart';
 
+/// Spanish copy for the third-party picker (it ships English defaults).
+const kPickerStrings = MapLocationPickerStrings(
+  loadingAddress: 'Cargando dirección...',
+  loadingAddressSubtitle: 'Obteniendo detalles de la ubicación.',
+  confirmAddress: 'Confirmar dirección',
+  noAddressFound: 'No se encontró la dirección',
+  mapTypeTooltip: 'Tipo de mapa',
+  mapTypeTitle: 'Tipo de mapa',
+  mapTypeMessage: 'Elige el tipo de mapa que quieres ver.',
+  mapTypeNormal: 'Mapa estándar',
+  mapTypeSatellite: 'Mapa satelital',
+  mapTypeTerrain: 'Mapa de relieve',
+  mapTypeHybrid: 'Mapa híbrido',
+  cancel: 'Cancelar',
+  nearbyPlacesCount: _matchingAddresses,
+  nearbyPlacesTitle: _matchingAddresses,
+  loadingNearbyPlaces: 'Cargando direcciones...',
+  tapToSelect: 'Toca para seleccionar',
+  searchHint: 'Buscar ubicación...',
+);
+
+String _matchingAddresses(int count) =>
+    count == 1 ? '1 dirección coincidente' : '$count direcciones coincidentes';
+
+/// Map padding that keeps the Google logo and terms link above the bottom card,
+/// as the Maps terms require. Android/iOS only: the web map ignores padding.
+const double kPickerMapBottomInset = 200;
+
 /// Data class for location selection result
 class LocationResult {
   final double lat;
@@ -114,6 +142,11 @@ class _LocationPickerState extends State<LocationPicker> {
             config: MapLocationPickerConfig(
               apiKey: apiKey,
               mapStyle: kDarkMapStyle,
+              strings: kPickerStrings,
+              fabTooltip: 'Mi ubicación',
+              // The card also pads for the system navigation bar.
+              mapBottomInset:
+                  kPickerMapBottomInset + MediaQuery.paddingOf(context).bottom,
               initialPosition: initialPosition,
               onNext: (result) {
                 if (result != null && result.geometry != null) {
@@ -134,11 +167,7 @@ class _LocationPickerState extends State<LocationPicker> {
                 }
               },
             ),
-            searchConfig: SearchConfig(
-              apiKey: apiKey,
-              searchHintText: 'Buscar ubicación...',
-              hideOnEmpty: true,
-            ),
+            searchConfig: SearchConfig(apiKey: apiKey, hideOnEmpty: true),
           ),
         );
       },
