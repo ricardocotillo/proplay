@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:map_location_picker/map_location_picker.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 import 'package:proplay/theme/map_theme.dart';
 import 'package:proplay/utils/constants.dart';
@@ -79,8 +80,10 @@ class _LocationPickerState extends State<LocationPicker> {
 
   late final Future<LatLng> _initialPositionFuture;
 
-  /// Web only: shared by the map and the card placed below it.
+  /// Web only: shared by the map and the card placed below it. The config is
+  /// kept too: a new instance makes the package notify the card mid-build.
   MapLocationPickerController? _controller;
+  MapLocationPickerConfig? _webConfig;
 
   @override
   void initState() {
@@ -186,7 +189,7 @@ class _LocationPickerState extends State<LocationPicker> {
 
         return MapDarkTheme(
           child: kIsWeb
-              ? _buildWebPicker(config, searchConfig)
+              ? _buildWebPicker(context, config, searchConfig)
               : MapLocationPicker(config: config, searchConfig: searchConfig),
         );
       },
@@ -196,19 +199,31 @@ class _LocationPickerState extends State<LocationPicker> {
   /// `google_maps_flutter_web` ignores map padding, so the package's card would
   /// cover the Google logo and terms link. The card goes below the map instead.
   Widget _buildWebPicker(
-    MapLocationPickerConfig config,
+    BuildContext context,
+    MapLocationPickerConfig newConfig,
     SearchConfig searchConfig,
   ) {
+    final config = _webConfig ??= newConfig;
+    // Initialised here, before the card listens, for the same reason.
     final controller = _controller ??= MapLocationPickerController(
       config: config,
-    );
+    )..initialise();
+    // The package's bottom sheets don't intercept pointers, so on web a tap on
+    // one also reaches the map under it. Cover the map while a sheet is open.
+    final sheetOpen = ModalRoute.of(context)?.isCurrent == false;
     return Column(
       children: [
         Expanded(
-          child: MapLocationPicker(
-            config: config,
-            searchConfig: searchConfig,
-            controller: controller,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              MapLocationPicker(
+                config: config,
+                searchConfig: searchConfig,
+                controller: controller,
+              ),
+              if (sheetOpen) PointerInterceptor(child: const SizedBox.expand()),
+            ],
           ),
         ),
         ListenableBuilder(
