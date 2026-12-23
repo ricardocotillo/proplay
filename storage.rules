@@ -1,0 +1,65 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isGroupStaff(groupId) {
+      return signedIn()
+        && firestore.get(/databases/(default)/documents/groups/$(groupId)/members/$(request.auth.uid)).data.role in ["owner", "admin"];
+    }
+
+    // Member of the group (a doc in groups/{groupId}/members).
+    function isGroupMember(groupId) {
+      return signedIn()
+        && firestore.exists(/databases/(default)/documents/groups/$(groupId)/members/$(request.auth.uid));
+    }
+
+    // Images only, up to 5 MB.
+    function validImage() {
+      return request.resource.contentType.matches('image/.*')
+        && request.resource.size < 5 * 1024 * 1024;
+    }
+
+    // Profile photo: only its owner writes it (file is profile_{uid}.jpg).
+    match /profile_images/{fileName} {
+      allow read: if true;
+      allow write: if signedIn()
+        && fileName == 'profile_' + request.auth.uid + '.jpg'
+        && validImage();
+      allow delete: if signedIn() && fileName == 'profile_' + request.auth.uid + '.jpg';
+    }
+
+    // Group photo: group owner/admin (file is group_{groupId}.jpg).
+    match /group_images/{fileName} {
+      allow read: if true;
+      allow write: if signedIn()
+        && fileName.matches('group_.*\\.jpg')
+        && isGroupStaff(fileName.split('group_')[1].split('\\.jpg')[0])
+        && validImage();
+    }
+
+    // Event banner: group owner/admin.
+    match /event_banners/{groupId}/{fileName} {
+      allow read: if true;
+      allow write: if isGroupStaff(groupId) && validImage();
+    }
+
+    // Group gallery: members only. The file is {photoId}.jpg, the id of its
+    // groups/{groupId}/photos document. Files are never overwritten (no update).
+    // Delete: the user who uploaded it, even after leaving the group (the photo
+    // document is still there: clients delete the file first, then the document),
+    // or owner/admin (also for a file whose document was never created).
+    match /group_gallery/{groupId}/{fileName} {
+      allow read: if isGroupMember(groupId);
+      allow create: if isGroupMember(groupId) && validImage();
+      allow delete: if (signedIn()
+            && firestore.exists(/databases/(default)/documents/groups/$(groupId)/photos/$(fileName.split('\\.jpg')[0]))
+            && firestore.get(/databases/(default)/documents/groups/$(groupId)/photos/$(fileName.split('\\.jpg')[0])).data.uploadedBy == request.auth.uid)
+        || isGroupStaff(groupId);
+    }
+  }
+}

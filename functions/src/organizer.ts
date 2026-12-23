@@ -5,6 +5,7 @@ import {
 import {getMessaging} from 'firebase-admin/messaging';
 import {forgiveNoShow} from './attendance';
 import {canManageEvent} from './adminPolicy';
+import {isId} from './ids';
 import {canCheckIn} from './checkInPolicy';
 import {
   applyLateRefund, applyOffer, LateRefundPlan, notifyLateRefund, notifyOffer, planLateRefund,
@@ -18,7 +19,7 @@ import {
 type Player = {uid?: string};
 type Refund = {uid: string; amount: number; balance: number; spendId: string};
 
-const id = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && !v.includes('/');
+const id = isId;
 
 const callerOf = (request: CallableRequest): string => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Debes iniciar sesión.');
