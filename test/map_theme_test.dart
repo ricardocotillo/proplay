@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' as app;
 import 'package:proplay/theme/app_colors.dart';
 import 'package:proplay/theme/map_theme.dart';
 
@@ -30,6 +31,39 @@ void main() {
     expect(cupertino.brightness, Brightness.dark);
     expect(cupertino.primaryColor, AppColors.brand);
     expect(cupertino.primaryContrastingColor, Colors.white);
+  });
+
+  testWidgets('package bottom sheets open inside the app, dark', (
+    tester,
+  ) async {
+    late BuildContext inside;
+    await tester.pumpWidget(
+      app.MaterialApp(
+        localizationsDelegates: kThirdPartyLocalizations,
+        home: MapDarkTheme(
+          child: Builder(
+            builder: (context) {
+              inside = context;
+              return const SizedBox();
+            },
+          ),
+        ),
+      ),
+    );
+
+    late Brightness brightness;
+    showModalBottomSheet<void>(
+      context: inside,
+      builder: (context) {
+        brightness = Theme.of(context).brightness;
+        return const Text('sheet');
+      },
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('sheet'), findsOneWidget);
+    expect(brightness, Brightness.dark);
   });
 
   test('map style is valid JSON', () {

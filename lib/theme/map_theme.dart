@@ -1,10 +1,18 @@
 // Flutter's own material library on purpose: map_location_picker reads this
 // `Theme`, not the `material_ui` one that AppTheme.dark builds.
 // ignore_for_file: deprecated_member_use
-import 'package:flutter/cupertino.dart' show CupertinoThemeData;
+import 'package:flutter/cupertino.dart'
+    show CupertinoThemeData, DefaultCupertinoLocalizations;
 import 'package:flutter/material.dart';
 
 import 'package:proplay/theme/app_colors.dart';
+
+/// Third-party sheets use Flutter's material, which `material_ui`'s app does
+/// not localize; without these they throw when opened.
+const List<LocalizationsDelegate<dynamic>> kThirdPartyLocalizations = [
+  DefaultMaterialLocalizations.delegate,
+  DefaultCupertinoLocalizations.delegate,
+];
 
 /// The dark theme for third-party map widgets.
 class MapDarkTheme extends StatelessWidget {
