@@ -31,7 +31,7 @@ String _matchingAddresses(int count) =>
     count == 1 ? '1 dirección coincidente' : '$count direcciones coincidentes';
 
 /// Map padding that keeps the Google logo and terms link above the bottom card,
-/// as the Maps terms require. Android/iOS only: the web map ignores padding.
+/// as the Maps terms require. Android/iOS only: web puts the card below the map.
 const double kPickerMapBottomInset = 200;
 
 /// Data class for location selection result
@@ -79,10 +79,19 @@ class _LocationPickerState extends State<LocationPicker> {
 
   late final Future<LatLng> _initialPositionFuture;
 
+  /// Web only: shared by the map and the card placed below it.
+  MapLocationPickerController? _controller;
+
   @override
   void initState() {
     super.initState();
     _initialPositionFuture = _getInitialPosition();
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
   }
 
   Future<LatLng> _getInitialPosition() async {
@@ -137,40 +146,87 @@ class _LocationPickerState extends State<LocationPicker> {
           );
         }
 
+        final config = MapLocationPickerConfig(
+          apiKey: apiKey,
+          mapStyle: kDarkMapStyle,
+          strings: kPickerStrings,
+          fabTooltip: 'Mi ubicación',
+          // The card also pads for the system navigation bar.
+          mapBottomInset:
+              kPickerMapBottomInset + MediaQuery.paddingOf(context).bottom,
+          initialPosition: initialPosition,
+          // On web the card sits below the map (see _buildWebPicker), and the
+          // buttons move up so they don't cover the terms link.
+          bottomCardBuilder: kIsWeb
+              ? (_, _, _, _, _, _, _) => const SizedBox.shrink()
+              : null,
+          floatingControlsPosition: kIsWeb
+              ? FloatingControlsPosition.topEnd
+              : FloatingControlsPosition.bottomEnd,
+          onNext: (result) {
+            if (result != null && result.geometry != null) {
+              widget.onLocationSelected(
+                LocationResult(
+                  lat: result.geometry!.location.lat,
+                  lng: result.geometry!.location.lng,
+                  address: result.formattedAddress,
+                  district: districtFromComponents([
+                    for (final c in result.addressComponents ?? [])
+                      (
+                        name: c.longName ?? '',
+                        types: List<String>.from(c.types),
+                      ),
+                  ]),
+                ),
+              );
+            }
+          },
+        );
+        final searchConfig = SearchConfig(apiKey: apiKey, hideOnEmpty: true);
+
         return MapDarkTheme(
-          child: MapLocationPicker(
-            config: MapLocationPickerConfig(
-              apiKey: apiKey,
-              mapStyle: kDarkMapStyle,
-              strings: kPickerStrings,
-              fabTooltip: 'Mi ubicación',
-              // The card also pads for the system navigation bar.
-              mapBottomInset:
-                  kPickerMapBottomInset + MediaQuery.paddingOf(context).bottom,
-              initialPosition: initialPosition,
-              onNext: (result) {
-                if (result != null && result.geometry != null) {
-                  widget.onLocationSelected(
-                    LocationResult(
-                      lat: result.geometry!.location.lat,
-                      lng: result.geometry!.location.lng,
-                      address: result.formattedAddress,
-                      district: districtFromComponents([
-                        for (final c in result.addressComponents ?? [])
-                          (
-                            name: c.longName ?? '',
-                            types: List<String>.from(c.types),
-                          ),
-                      ]),
-                    ),
-                  );
-                }
-              },
-            ),
-            searchConfig: SearchConfig(apiKey: apiKey, hideOnEmpty: true),
-          ),
+          child: kIsWeb
+              ? _buildWebPicker(config, searchConfig)
+              : MapLocationPicker(config: config, searchConfig: searchConfig),
         );
       },
+    );
+  }
+
+  /// `google_maps_flutter_web` ignores map padding, so the package's card would
+  /// cover the Google logo and terms link. The card goes below the map instead.
+  Widget _buildWebPicker(
+    MapLocationPickerConfig config,
+    SearchConfig searchConfig,
+  ) {
+    final controller = _controller ??= MapLocationPickerController(
+      config: config,
+    );
+    return Column(
+      children: [
+        Expanded(
+          child: MapLocationPicker(
+            config: config,
+            searchConfig: searchConfig,
+            controller: controller,
+          ),
+        ),
+        ListenableBuilder(
+          listenable: controller,
+          builder: (context, _) => MediaQuery.viewInsetsOf(context).bottom > 0
+              ? const SizedBox.shrink()
+              : defaultBottomCard(
+                  context,
+                  controller.result,
+                  controller.address,
+                  controller.isLoading,
+                  controller.results,
+                  config,
+                  controller.confirm,
+                  onResultSelected: controller.selectResult,
+                ),
+        ),
+      ],
     );
   }
 }
