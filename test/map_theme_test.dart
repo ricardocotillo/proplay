@@ -28,6 +28,8 @@ void main() {
     expect(theme.brightness, Brightness.dark);
     expect(theme.colorScheme.surface, AppColors.card);
     expect(theme.colorScheme.primary, AppColors.brand);
+    // Brand red on the disabled Confirm button hides the loading spinner.
+    expect(theme.progressIndicatorTheme.color, AppColors.text);
     expect(cupertino.brightness, Brightness.dark);
     expect(cupertino.primaryColor, AppColors.brand);
     expect(cupertino.primaryContrastingColor, Colors.white);

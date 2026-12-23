@@ -34,6 +34,10 @@ class MapDarkTheme extends StatelessWidget {
           outlineVariant: AppColors.border,
         ),
         scaffoldBackgroundColor: AppColors.page,
+        // Brand red hides the spinner on the disabled Confirm button.
+        progressIndicatorTheme: const ProgressIndicatorThemeData(
+          color: AppColors.text,
+        ),
         cupertinoOverrideTheme: const CupertinoThemeData(
           brightness: Brightness.dark,
           primaryColor: AppColors.brand,
